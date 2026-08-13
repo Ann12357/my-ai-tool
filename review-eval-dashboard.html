@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Credit Union Review — LLM Evaluation Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #dde1e6;
+    --text: #1c2430;
+    --text-dim: #5b6472;
+    --accent: #2f5fd6;
+    --accent-dark: #23439c;
+    --good: #1a7f4b;
+    --good-bg: #e7f6ee;
+    --bad: #b3261e;
+    --bad-bg: #fbe9e8;
+    --neutral-bg: #f0f1f4;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 0 4rem 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, #1d2b53, #2f5fd6);
+    color: #fff;
+    padding: 2rem 1.5rem 1.75rem;
+  }
+  header h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.6rem;
+  }
+  header p {
+    margin: 0;
+    max-width: 62rem;
+    color: #dbe3fb;
+    font-size: 0.95rem;
+  }
+  main {
+    max-width: 62rem;
+    margin: -1.25rem auto 0;
+    padding: 0 1.5rem;
+  }
+  section.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 2px rgba(20, 30, 50, 0.04);
+  }
+  section.panel h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .panel-desc {
+    margin: 0 0 1rem;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    max-width: 46rem;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  label.field-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 0.3rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  input[type="file"] {
+    font-size: 0.9rem;
+  }
+  input[type="password"], input[type="text"], select, textarea {
+    font-family: inherit;
+    font-size: 0.92rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    width: 100%;
+  }
+  textarea {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    resize: vertical;
+    min-height: 9rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.secondary {
+    background: #fff;
+    color: var(--accent);
+  }
+  .btn.secondary:hover:not(:disabled) { background: #eef2fd; }
+  .status-line {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-top: 0.6rem;
+  }
+  .status-line.error { color: var(--bad); }
+  .status-line.ok { color: var(--good); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th, td {
+    padding: 0.6rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-dim);
+    border-bottom: 2px solid var(--border);
+  }
+  td.review-text {
+    max-width: 20rem;
+    color: var(--text);
+  }
+  td select {
+    min-width: 9.5rem;
+  }
+  .rating-badge {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: var(--neutral-bg);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .pill {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .pill.match { background: var(--good-bg); color: var(--good); }
+  .pill.mismatch { background: var(--bad-bg); color: var(--bad); }
+  .hint {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 0.35rem;
+  }
+  .progress-track {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--neutral-bg);
+    overflow: hidden;
+    margin-top: 0.5rem;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.2s ease;
+  }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.9rem;
+    margin-top: 1rem;
+  }
+  .score-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    background: #fbfbfd;
+  }
+  .score-card .score-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .score-card .score-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    margin-top: 0.15rem;
+  }
+  .score-card .score-sub {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 0.1rem;
+  }
+  details.raw-json {
+    margin-top: 1rem;
+    font-size: 0.82rem;
+  }
+  details.raw-json summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  details.raw-json pre {
+    background: #10182b;
+    color: #d7e2ff;
+    padding: 0.9rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .contract-box {
+    background: #fbfbfd;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    margin-top: 0.75rem;
+  }
+  .contract-box code {
+    background: var(--neutral-bg);
+    padding: 0.05rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+  .banner-warning {
+    background: #fff8e6;
+    border: 1px solid #f0d488;
+    color: #6b5100;
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    font-size: 0.82rem;
+    margin-top: 0.75rem;
+  }
+  .disabled-note {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    margin-top: 0.75rem;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  @media (max-width: 720px) {
+    .two-col { grid-template-columns: 1fr; }
+    td.review-text { max-width: none; }
+  }
+  .footer-note {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    margin-top: 1rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Credit Union Review — LLM Evaluation Dashboard</h1>
+  <p>Label the reviews yourself, write a classification prompt, run it against a Claude model, and see exactly where the model agrees or disagrees with you. Everything runs in this browser tab — no server, no data leaves your machine except the direct call to Anthropic's API.</p>
+</header>
+
+<main>
+
+  <!-- STEP 1: LOAD DATA -->
+  <section class="panel" id="panel-load">
+    <h2><span class="step-num">1</span> Load the reviews</h2>
+    <p class="panel-desc">Choose <code>data/credit_union_reviews.csv</code> or <code>data/credit_union_reviews.xlsx</code> from this project. CSV needs no extra libraries; XLSX loads a small parsing library from a CDN the first time you use it (requires internet just for that).</p>
+    <div class="row">
+      <div>
+        <label class="field-label" for="fileInput">Review file (.csv or .xlsx)</label>
+        <input type="file" id="fileInput" accept=".csv,.xlsx">
+      </div>
+    </div>
+    <div class="status-line" id="loadStatus">No file loaded yet.</div>
+  </section>
+
+  <!-- STEP 2: HUMAN LABELS -->
+  <section class="panel" id="panel-human" style="display:none;">
+    <h2><span class="step-num">2</span> Label each review yourself</h2>
+    <p class="panel-desc">Pick the sentiment and primary topic you'd assign to each review. Do this before running the model, so your judgment isn't influenced by its output. Your labels are kept in this tab (and saved to your browser's local storage) and are never lost when you edit the prompt and rerun.</p>
+    <div style="overflow-x:auto;">
+      <table id="humanTable">
+        <thead>
+          <tr>
+            <th style="width:2.5rem;">#</th>
+            <th>Review</th>
+            <th style="width:5rem;">Rating</th>
+            <th>Your sentiment</th>
+            <th>Your topic</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="status-line" id="humanStatus">0 of 0 reviews labeled.</div>
+  </section>
+
+  <!-- STEP 3: API KEY + PROMPT -->
+  <section class="panel" id="panel-config" style="display:none;">
+    <h2><span class="step-num">3</span> Configure the model</h2>
+    <p class="panel-desc">Your API key is used only for requests made directly from this page to Anthropic's API. It is never written into this file, never sent anywhere else, and is forgotten the moment you close or reload this tab.</p>
+
+    <div class="two-col">
+      <div>
+        <label class="field-label" for="apiKey">Anthropic API key</label>
+        <input type="password" id="apiKey" placeholder="sk-ant-...">
+        <div class="hint">Get a key at console.anthropic.com. Kept in memory only — re-enter it if you reload the page.</div>
+      </div>
+      <div>
+        <label class="field-label" for="modelSelect">Model</label>
+        <select id="modelSelect">
+          <option value="claude-opus-5" selected>claude-opus-5 (default, most capable)</option>
+          <option value="claude-sonnet-5">claude-sonnet-5 (faster, cheaper)</option>
+          <option value="claude-haiku-4-5">claude-haiku-4-5 (fastest, cheapest)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="banner-warning">
+      This page calls the Anthropic API directly from your browser using the
+      <code>anthropic-dangerous-direct-browser-access</code> header. That's convenient for a local, personal tool like this one, but it does mean your API key is visible in this page's network requests. Don't paste a key here on a shared or untrusted computer, and don't deploy this page publicly with a key embedded.
+    </div>
+
+    <label class="field-label" for="promptBox" style="margin-top:1.25rem;">Classification instructions (editable)</label>
+    <textarea id="promptBox" spellcheck="false"></textarea>
+    <div class="hint">This text is sent to the model as part of the prompt. Edit it freely and rerun — your labels above won't be touched.</div>
+
+    <div class="contract-box">
+      To keep the output machine-readable, every request also enforces a fixed JSON schema on top of your instructions: each review must get exactly one <code>sentiment</code> from
+      <code id="sentimentValuesInline"></code> and one <code>topic</code> from
+      <code id="topicValuesInline"></code>. The model cannot return a value outside these lists — the API rejects anything else before it reaches this page.
+    </div>
+
+    <div class="row" style="margin-top:1.25rem;">
+      <button class="btn" id="runBtn" disabled>Run model &amp; compare</button>
+      <span class="disabled-note" id="runDisabledNote"></span>
+    </div>
+    <div class="progress-track" id="progressTrack" style="display:none;"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="status-line" id="runStatus"></div>
+  </section>
+
+  <!-- STEP 4: RESULTS -->
+  <section class="panel" id="panel-results" style="display:none;">
+    <h2><span class="step-num">4</span> Agreement between you and the model</h2>
+    <p class="panel-desc">Sentiment and topic are scored separately, plus an overall score that only counts a review as agreeing if both match.</p>
+
+    <div class="score-grid" id="scoreGrid"></div>
+
+    <div style="overflow-x:auto; margin-top:1.5rem;">
+      <table id="resultsTable">
+        <thead>
+          <tr>
+            <th style="width:2.5rem;">#</th>
+            <th>Review</th>
+            <th>Your sentiment</th>
+            <th>Model sentiment</th>
+            <th>Your topic</th>
+            <th>Model topic</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <details class="raw-json">
+      <summary>Raw model response (JSON)</summary>
+      <pre id="rawJson"></pre>
+    </details>
+  </section>
+
+  <p class="footer-note">Edit the classification instructions above and click "Run model &amp; compare" again at any time — your labels persist across reruns and page reloads (your API key does not).</p>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Constants ----------
+  var SENTIMENT_VALUES = ["positive", "neutral", "negative"];
+  var TOPIC_VALUES = ["customer_service", "fees", "mobile_app", "loans", "account_access", "other"];
+  var STORAGE_KEY = "reviewEvalDashboard.humanLabels.v1";
+  var DEFAULT_PROMPT =
+"Classify each customer review of a credit union by:\n" +
+"- sentiment: the overall tone toward the credit union -- positive, neutral, or negative\n" +
+"- topic: the single subject the review is mainly about, chosen from: " + TOPIC_VALUES.join(", ") + "\n\n" +
+"Guidelines:\n" +
+"- If a review touches multiple topics, pick whichever one is most central to the reviewer's main point.\n" +
+"- Sentiment should reflect the tone of the text itself, not just the star rating -- a review can be negative even with a high rating if it focuses on a serious problem, and vice versa.\n" +
+"- Use \"other\" only when none of the listed topics clearly applies.";
+
+  var SHEETJS_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+
+  // ---------- State ----------
+  var reviews = [];          // [{id, date, rating, text}]
+  var humanLabels = {};      // id -> {sentiment, topic}
+  var modelLabels = {};      // id -> {sentiment, topic}
+  var sheetJsLoadPromise = null;
+
+  // ---------- DOM refs ----------
+  var fileInput = document.getElementById("fileInput");
+  var loadStatus = document.getElementById("loadStatus");
+  var panelHuman = document.getElementById("panel-human");
+  var panelConfig = document.getElementById("panel-config");
+  var panelResults = document.getElementById("panel-results");
+  var humanTableBody = document.querySelector("#humanTable tbody");
+  var humanStatus = document.getElementById("humanStatus");
+  var apiKeyInput = document.getElementById("apiKey");
+  var modelSelect = document.getElementById("modelSelect");
+  var promptBox = document.getElementById("promptBox");
+  var runBtn = document.getElementById("runBtn");
+  var runDisabledNote = document.getElementById("runDisabledNote");
+  var runStatus = document.getElementById("runStatus");
+  var progressTrack = document.getElementById("progressTrack");
+  var progressFill = document.getElementById("progressFill");
+  var scoreGrid = document.getElementById("scoreGrid");
+  var resultsTableBody = document.querySelector("#resultsTable tbody");
+  var rawJsonEl = document.getElementById("rawJson");
+
+  promptBox.value = DEFAULT_PROMPT;
+  document.getElementById("sentimentValuesInline").textContent = SENTIMENT_VALUES.join(", ");
+  document.getElementById("topicValuesInline").textContent = TOPIC_VALUES.join(", ");
+
+  // ---------- CSV parsing (RFC4180-ish, handles quoted fields incl. embedded commas/newlines) ----------
+  function parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var field = "";
+    var inQuotes = false;
+    text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else { inQuotes = false; }
+        } else {
+          field += c;
+        }
+      } else {
+        if (c === '"') {
+          inQuotes = true;
+        } else if (c === ",") {
+          row.push(field); field = "";
+        } else if (c === "\n") {
+          row.push(field); field = "";
+          rows.push(row); row = [];
+        } else {
+          field += c;
+        }
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return !(r.length === 1 && r[0] === ""); });
+  }
+
+  function rowsToObjects(rows) {
+    if (!rows.length) return [];
+    var headers = rows[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var out = [];
+    for (var i = 1; i < rows.length; i++) {
+      var obj = {};
+      for (var j = 0; j < headers.length; j++) {
+        obj[headers[j]] = rows[i][j] !== undefined ? rows[i][j] : "";
+      }
+      out.push(obj);
+    }
+    return out;
+  }
+
+  function pickColumn(obj, candidates) {
+    for (var i = 0; i < candidates.length; i++) {
+      if (obj.hasOwnProperty(candidates[i]) && String(obj[candidates[i]]).trim() !== "") {
+        return candidates[i];
+      }
+    }
+    return null;
+  }
+
+  function objectsToReviews(objs) {
+    if (!objs.length) throw new Error("The file has no data rows.");
+    var textKey = pickColumn(objs[0], ["review_text", "review", "text", "comment", "body"]);
+    if (!textKey) throw new Error("Couldn't find a review text column (expected one named review_text, review, text, comment, or body).");
+    var idKey = pickColumn(objs[0], ["id", "review_id"]);
+    var dateKey = pickColumn(objs[0], ["date", "created_at", "review_date"]);
+    var ratingKey = pickColumn(objs[0], ["rating", "stars", "score"]);
+
+    return objs.map(function (o, idx) {
+      return {
+        id: idKey ? String(o[idKey]) : String(idx + 1),
+        date: dateKey ? o[dateKey] : "",
+        rating: ratingKey ? o[ratingKey] : "",
+        text: String(o[textKey] || "").trim()
+      };
+    }).filter(function (r) { return r.text !== ""; });
+  }
+
+  function loadSheetJs() {
+    if (sheetJsLoadPromise) return sheetJsLoadPromise;
+    sheetJsLoadPromise = new Promise(function (resolve, reject) {
+      if (window.XLSX) { resolve(); return; }
+      var script = document.createElement("script");
+      script.src = SHEETJS_URL;
+      script.onload = function () { resolve(); };
+      script.onerror = function () { reject(new Error("Couldn't load the XLSX parsing library from " + SHEETJS_URL + " (no internet access?). Use the CSV version of the file instead.")); };
+      document.head.appendChild(script);
+    });
+    return sheetJsLoadPromise;
+  }
+
+  function parseXlsxArrayBuffer(buf) {
+    var wb = window.XLSX.read(buf, { type: "array" });
+    var sheetName = wb.SheetNames[0];
+    var sheet = wb.Sheets[sheetName];
+    var rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
+    return rows;
+  }
+
+  // ---------- File loading ----------
+  fileInput.addEventListener("change", function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    loadStatus.className = "status-line";
+    loadStatus.textContent = "Loading " + file.name + " ...";
+
+    var isXlsx = /\.xlsx$/i.test(file.name);
+    var reader = new FileReader();
+
+    reader.onerror = function () {
+      loadStatus.className = "status-line error";
+      loadStatus.textContent = "Couldn't read that file.";
+    };
+
+    if (isXlsx) {
+      reader.onload = function () {
+        loadSheetJs().then(function () {
+          try {
+            var rows = parseXlsxArrayBuffer(reader.result);
+            finishLoad(objectsToReviews(rowsToObjects(rows)), file.name);
+          } catch (err) {
+            loadStatus.className = "status-line error";
+            loadStatus.textContent = "Error parsing " + file.name + ": " + err.message;
+          }
+        }).catch(function (err) {
+          loadStatus.className = "status-line error";
+          loadStatus.textContent = err.message;
+        });
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.onload = function () {
+        try {
+          var rows = parseCsv(String(reader.result));
+          finishLoad(objectsToReviews(rowsToObjects(rows)), file.name);
+        } catch (err) {
+          loadStatus.className = "status-line error";
+          loadStatus.textContent = "Error parsing " + file.name + ": " + err.message;
+        }
+      };
+      reader.readAsText(file);
+    }
+  });
+
+  function finishLoad(loadedReviews, filename) {
+    if (!loadedReviews.length) {
+      loadStatus.className = "status-line error";
+      loadStatus.textContent = "No reviews found in " + filename + ".";
+      return;
+    }
+    reviews = loadedReviews;
+    loadStatus.className = "status-line ok";
+    loadStatus.textContent = "Loaded " + reviews.length + " review" + (reviews.length === 1 ? "" : "s") + " from " + filename + ".";
+    restoreHumanLabels();
+    renderHumanTable();
+    panelHuman.style.display = "";
+    panelConfig.style.display = "";
+    panelResults.style.display = "none";
+    updateRunButtonState();
+  }
+
+  // ---------- Human labels persistence ----------
+  function labelStorageKey() {
+    // Key by review IDs+text so labels don't bleed across a different data file.
+    var fingerprint = reviews.map(function (r) { return r.id + "::" + r.text.slice(0, 40); }).join("|");
+    return STORAGE_KEY + ":" + fingerprint.length + ":" + simpleHash(fingerprint);
+  }
+
+  function simpleHash(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) {
+      h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+    }
+    return h;
+  }
+
+  function restoreHumanLabels() {
+    humanLabels = {};
+    try {
+      var raw = localStorage.getItem(labelStorageKey());
+      if (raw) {
+        var saved = JSON.parse(raw);
+        reviews.forEach(function (r) {
+          if (saved[r.id]) humanLabels[r.id] = saved[r.id];
+        });
+      }
+    } catch (e) { /* ignore storage errors, e.g. private browsing */ }
+  }
+
+  function persistHumanLabels() {
+    try {
+      localStorage.setItem(labelStorageKey(), JSON.stringify(humanLabels));
+    } catch (e) { /* ignore storage errors */ }
+  }
+
+  // ---------- Human labeling table ----------
+  function renderHumanTable() {
+    humanTableBody.innerHTML = "";
+    reviews.forEach(function (r, idx) {
+      var tr = document.createElement("tr");
+
+      var tdIdx = document.createElement("td");
+      tdIdx.textContent = idx + 1;
+      tr.appendChild(tdIdx);
+
+      var tdText = document.createElement("td");
+      tdText.className = "review-text";
+      tdText.textContent = r.text;
+      tr.appendChild(tdText);
+
+      var tdRating = document.createElement("td");
+      if (r.rating !== "" && r.rating !== undefined) {
+        var badge = document.createElement("span");
+        badge.className = "rating-badge";
+        badge.textContent = r.rating + (isFinite(r.rating) ? " ★" : "");
+        tdRating.appendChild(badge);
+      }
+      tr.appendChild(tdRating);
+
+      var tdSentiment = document.createElement("td");
+      var sentSelect = buildSelect(SENTIMENT_VALUES, humanLabels[r.id] && humanLabels[r.id].sentiment);
+      sentSelect.addEventListener("change", function () {
+        humanLabels[r.id] = humanLabels[r.id] || {};
+        humanLabels[r.id].sentiment = sentSelect.value;
+        persistHumanLabels();
+        updateHumanStatus();
+        updateRunButtonState();
+      });
+      tdSentiment.appendChild(sentSelect);
+      tr.appendChild(tdSentiment);
+
+      var tdTopic = document.createElement("td");
+      var topicSelect = buildSelect(TOPIC_VALUES, humanLabels[r.id] && humanLabels[r.id].topic);
+      topicSelect.addEventListener("change", function () {
+        humanLabels[r.id] = humanLabels[r.id] || {};
+        humanLabels[r.id].topic = topicSelect.value;
+        persistHumanLabels();
+        updateHumanStatus();
+        updateRunButtonState();
+      });
+      tdTopic.appendChild(topicSelect);
+      tr.appendChild(tdTopic);
+
+      humanTableBody.appendChild(tr);
+    });
+    updateHumanStatus();
+  }
+
+  function buildSelect(values, selected) {
+    var sel = document.createElement("select");
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "-- choose --";
+    sel.appendChild(placeholder);
+    values.forEach(function (v) {
+      var opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      if (v === selected) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    return sel;
+  }
+
+  function labeledCount() {
+    return reviews.filter(function (r) {
+      var l = humanLabels[r.id];
+      return l && l.sentiment && l.topic;
+    }).length;
+  }
+
+  function updateHumanStatus() {
+    var n = labeledCount();
+    humanStatus.textContent = n + " of " + reviews.length + " reviews labeled.";
+    humanStatus.className = n === reviews.length ? "status-line ok" : "status-line";
+  }
+
+  // ---------- Run button gating ----------
+  function updateRunButtonState() {
+    var reasons = [];
+    if (reviews.length === 0) reasons.push("load a review file");
+    else if (labeledCount() < reviews.length) reasons.push("finish labeling every review yourself");
+    if (!apiKeyInput.value.trim()) reasons.push("enter your API key");
+
+    if (reasons.length) {
+      runBtn.disabled = true;
+      runDisabledNote.textContent = "Waiting on: " + reasons.join("; ") + ".";
+    } else {
+      runBtn.disabled = false;
+      runDisabledNote.textContent = "";
+    }
+  }
+  apiKeyInput.addEventListener("input", updateRunButtonState);
+
+  // ---------- Building the API request ----------
+  function buildJsonSchema() {
+    return {
+      type: "object",
+      properties: {
+        results: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "The review id this classification applies to." },
+              sentiment: { type: "string", enum: SENTIMENT_VALUES },
+              topic: { type: "string", enum: TOPIC_VALUES }
+            },
+            required: ["id", "sentiment", "topic"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["results"],
+      additionalProperties: false
+    };
+  }
+
+  function buildUserMessage() {
+    var lines = [];
+    lines.push(promptBox.value.trim());
+    lines.push("");
+    lines.push("Classify every review below. Use the exact \"id\" given for each review in your response.");
+    lines.push("");
+    reviews.forEach(function (r) {
+      lines.push("Review id: " + r.id);
+      lines.push("Review text: " + r.text);
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  function buildRequestBody(model) {
+    var body = {
+      model: model,
+      max_tokens: 4096,
+      system: "You are a careful, consistent annotator classifying customer reviews of a credit union. Follow the user's instructions exactly and return a classification for every review id you are given.",
+      output_config: { format: { type: "json_schema", schema: buildJsonSchema() } },
+      messages: [{ role: "user", content: buildUserMessage() }]
+    };
+    if (model === "claude-opus-5" || model === "claude-sonnet-5") {
+      body.thinking = { type: "disabled" };
+    }
+    return body;
+  }
+
+  // ---------- Run model ----------
+  runBtn.addEventListener("click", function () {
+    runModel();
+  });
+
+  function setProgress(pct) {
+    progressTrack.style.display = "";
+    progressFill.style.width = pct + "%";
+  }
+
+  function runModel() {
+    runBtn.disabled = true;
+    runStatus.className = "status-line";
+    runStatus.textContent = "Calling the Anthropic API...";
+    rawJsonEl.textContent = "";
+    panelResults.style.display = "none";
+    setProgress(20);
+
+    var model = modelSelect.value;
+    var apiKey = apiKeyInput.value.trim();
+    var body = buildRequestBody(model);
+
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify(body)
+    })
+      .then(function (resp) {
+        setProgress(70);
+        return resp.json().then(function (json) { return { ok: resp.ok, status: resp.status, json: json }; });
+      })
+      .then(function (result) {
+        setProgress(100);
+        if (!result.ok) {
+          var msg = (result.json && result.json.error && result.json.error.message) || ("HTTP " + result.status);
+          throw new Error(msg);
+        }
+        handleModelResponse(result.json);
+      })
+      .catch(function (err) {
+        runStatus.className = "status-line error";
+        runStatus.textContent = "Request failed: " + err.message;
+      })
+      .finally(function () {
+        runBtn.disabled = false;
+        setTimeout(function () { progressTrack.style.display = "none"; progressFill.style.width = "0%"; }, 600);
+      });
+  }
+
+  function handleModelResponse(apiResponse) {
+    rawJsonEl.textContent = JSON.stringify(apiResponse, null, 2);
+
+    if (apiResponse.stop_reason === "refusal") {
+      runStatus.className = "status-line error";
+      runStatus.textContent = "The model declined this request (safety refusal). See the raw response below for details.";
+      return;
+    }
+
+    var textBlock = (apiResponse.content || []).find(function (b) { return b.type === "text"; });
+    if (!textBlock) {
+      runStatus.className = "status-line error";
+      runStatus.textContent = "The response didn't include the expected structured output. See the raw response below.";
+      return;
+    }
+
+    var parsed;
+    try {
+      parsed = JSON.parse(textBlock.text);
+    } catch (e) {
+      runStatus.className = "status-line error";
+      runStatus.textContent = "Couldn't parse the model's JSON output: " + e.message;
+      return;
+    }
+
+    modelLabels = {};
+    (parsed.results || []).forEach(function (item) {
+      modelLabels[String(item.id)] = { sentiment: item.sentiment, topic: item.topic };
+    });
+
+    var missing = reviews.filter(function (r) { return !modelLabels[r.id]; });
+    if (missing.length) {
+      runStatus.className = "status-line error";
+      runStatus.textContent = "The model didn't return a classification for " + missing.length + " review(s): " + missing.map(function (r) { return r.id; }).join(", ") + ".";
+    } else {
+      runStatus.className = "status-line ok";
+      runStatus.textContent = "Done. Classified " + reviews.length + " reviews with " + modelSelect.value + ".";
+    }
+
+    renderResults();
+    panelResults.style.display = "";
+  }
+
+  // ---------- Results & scoring ----------
+  function renderResults() {
+    resultsTableBody.innerHTML = "";
+    var sentimentMatches = 0, topicMatches = 0, bothMatches = 0, scored = 0;
+
+    reviews.forEach(function (r, idx) {
+      var human = humanLabels[r.id] || {};
+      var model = modelLabels[r.id];
+      if (!model) return;
+      scored++;
+
+      var sentimentOk = human.sentiment === model.sentiment;
+      var topicOk = human.topic === model.topic;
+      if (sentimentOk) sentimentMatches++;
+      if (topicOk) topicMatches++;
+      if (sentimentOk && topicOk) bothMatches++;
+
+      var tr = document.createElement("tr");
+
+      var tdIdx = document.createElement("td");
+      tdIdx.textContent = idx + 1;
+      tr.appendChild(tdIdx);
+
+      var tdText = document.createElement("td");
+      tdText.className = "review-text";
+      tdText.textContent = r.text;
+      tr.appendChild(tdText);
+
+      tr.appendChild(labelCell(human.sentiment));
+      tr.appendChild(comparisonCell(model.sentiment, sentimentOk));
+      tr.appendChild(labelCell(human.topic));
+      tr.appendChild(comparisonCell(model.topic, topicOk));
+
+      resultsTableBody.appendChild(tr);
+    });
+
+    renderScoreGrid(scored, sentimentMatches, topicMatches, bothMatches);
+  }
+
+  function labelCell(value) {
+    var td = document.createElement("td");
+    td.textContent = value || "—";
+    return td;
+  }
+
+  function comparisonCell(value, ok) {
+    var td = document.createElement("td");
+    var pill = document.createElement("span");
+    pill.className = "pill " + (ok ? "match" : "mismatch");
+    pill.textContent = (ok ? "✓ " : "✗ ") + (value || "—");
+    td.appendChild(pill);
+    return td;
+  }
+
+  function pct(n, d) {
+    return d === 0 ? "—" : Math.round((n / d) * 100) + "%";
+  }
+
+  function renderScoreGrid(scored, sentimentMatches, topicMatches, bothMatches) {
+    scoreGrid.innerHTML = "";
+    var cards = [
+      { label: "Sentiment agreement", value: pct(sentimentMatches, scored), sub: sentimentMatches + " of " + scored + " reviews" },
+      { label: "Topic agreement", value: pct(topicMatches, scored), sub: topicMatches + " of " + scored + " reviews" },
+      { label: "Overall agreement", value: pct(bothMatches, scored), sub: "both fields match, " + bothMatches + " of " + scored }
+    ];
+    cards.forEach(function (c) {
+      var div = document.createElement("div");
+      div.className = "score-card";
+      var label = document.createElement("div");
+      label.className = "score-label";
+      label.textContent = c.label;
+      var value = document.createElement("div");
+      value.className = "score-value";
+      value.textContent = c.value;
+      var sub = document.createElement("div");
+      sub.className = "score-sub";
+      sub.textContent = c.sub;
+      div.appendChild(label);
+      div.appendChild(value);
+      div.appendChild(sub);
+      scoreGrid.appendChild(div);
+    });
+  }
+
+})();
+</script>
+
+</body>
+</html>
