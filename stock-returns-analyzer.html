@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Returns Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:      #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --good:           #006300;
+    --critical:       #e34948;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:      #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --good:           #0ca30c;
+      --critical:       #e66767;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+
+  header h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+  header p {
+    margin: 0 0 24px;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 14px;
+    color: var(--text-primary);
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 140px;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+  }
+
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--series-1);
+    color: #fff;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--text-primary);
+  }
+  button:hover { filter: brightness(1.08); }
+
+  label {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  select, input[type="number"] {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .checkbox-field {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #errorBox {
+    display: none;
+    background: var(--page-plane);
+    border: 1px solid var(--critical);
+    color: var(--critical);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-top: 12px;
+  }
+
+  #resultsSection { display: none; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+  }
+  .stat-tile .label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+  .stat-tile .value {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: proportional-nums;
+  }
+  .stat-tile .value.good { color: var(--good); }
+  .stat-tile .value.critical { color: var(--critical); }
+
+  #chartSubtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: -8px 0 14px;
+  }
+
+  .chart-wrap { position: relative; }
+  svg#histogram { width: 100%; height: auto; display: block; overflow: visible; }
+  .bar { fill: var(--series-1); }
+  .bar-hit { fill: transparent; }
+  .axis-text { fill: var(--text-muted); font-size: 10.5px; }
+  .grid-line { stroke: var(--gridline); stroke-width: 1; }
+  .baseline-line { stroke: var(--baseline); stroke-width: 1; }
+  .mean-line { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .mean-label { fill: var(--text-secondary); font-size: 10.5px; font-weight: 600; }
+
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--text-primary);
+    color: var(--surface-1);
+    font-size: 12px;
+    padding: 6px 9px;
+    border-radius: 5px;
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 10px));
+    opacity: 0;
+    transition: opacity 0.08s ease;
+    z-index: 5;
+  }
+
+  details summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 16px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 10px;
+    font-size: 12.5px;
+  }
+  table.bin-table { font-variant-numeric: tabular-nums; }
+  th, td {
+    text-align: right;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--gridline);
+  }
+  th:first-child, td:first-child { text-align: left; }
+
+  .footnote {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Stock Returns Analyzer</h1>
+    <p>Paste a CSV of returns (or prices), pick the column, and get summary statistics and a histogram.</p>
+  </header>
+
+  <div class="card">
+    <h2>1. Data</h2>
+    <textarea id="csvInput" placeholder="Date,Return&#10;2024-01-02,0.0123&#10;2024-01-03,-0.0087&#10;..."></textarea>
+    <div class="row">
+      <button id="parseBtn">Analyze</button>
+      <button class="secondary" id="sampleBtn" type="button">Load sample data</button>
+      <label class="checkbox-field"><input type="file" id="fileInput" accept=".csv,text/csv" style="max-width:220px;"></label>
+    </div>
+    <div id="errorBox"></div>
+  </div>
+
+  <div class="card" id="optionsCard" style="display:none;">
+    <h2>2. Options</h2>
+    <div class="row">
+      <div class="field">
+        <label for="colSelect">Column</label>
+        <select id="colSelect"></select>
+      </div>
+      <div class="field checkbox-field" style="margin-top:18px;">
+        <input type="checkbox" id="isPriceCheckbox">
+        <label for="isPriceCheckbox">Column holds prices — compute period returns</label>
+      </div>
+      <div class="field checkbox-field" style="margin-top:18px;">
+        <input type="checkbox" id="isPercentCheckbox">
+        <label for="isPercentCheckbox">Values are in percent (e.g. 1.2 means 1.2%)</label>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="freqSelect">Return frequency (for annualizing)</label>
+        <select id="freqSelect">
+          <option value="252">Daily (252/yr)</option>
+          <option value="52">Weekly (52/yr)</option>
+          <option value="12">Monthly (12/yr)</option>
+          <option value="4">Quarterly (4/yr)</option>
+          <option value="1">Annual (1/yr)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="rfInput">Risk-free rate, annual (%)</label>
+        <input type="number" id="rfInput" value="0" step="0.1" style="width:100px;">
+      </div>
+      <div class="field">
+        <label for="binSlider">Histogram bins: <span id="binCount"></span></label>
+        <input type="range" id="binSlider" min="5" max="60" value="20">
+      </div>
+    </div>
+  </div>
+
+  <div id="resultsSection">
+    <div class="card">
+      <h2>3. Summary statistics</h2>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="chartTitle">Histogram</h2>
+      <div id="chartSubtitle"></div>
+      <div class="chart-wrap">
+        <svg id="histogram" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet"></svg>
+        <div id="tooltip"></div>
+      </div>
+      <details>
+        <summary>View bin data as table</summary>
+        <table class="bin-table">
+          <thead><tr><th>Range</th><th>Count</th><th>% of total</th></tr></thead>
+          <tbody id="binTableBody"></tbody>
+        </table>
+      </details>
+      <p class="footnote" id="chartFootnote"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csvInput = document.getElementById('csvInput');
+  var parseBtn = document.getElementById('parseBtn');
+  var sampleBtn = document.getElementById('sampleBtn');
+  var fileInput = document.getElementById('fileInput');
+  var errorBox = document.getElementById('errorBox');
+  var optionsCard = document.getElementById('optionsCard');
+  var resultsSection = document.getElementById('resultsSection');
+  var colSelect = document.getElementById('colSelect');
+  var isPriceCheckbox = document.getElementById('isPriceCheckbox');
+  var isPercentCheckbox = document.getElementById('isPercentCheckbox');
+  var freqSelect = document.getElementById('freqSelect');
+  var rfInput = document.getElementById('rfInput');
+  var binSlider = document.getElementById('binSlider');
+  var binCount = document.getElementById('binCount');
+  var statGrid = document.getElementById('statGrid');
+  var chartSubtitle = document.getElementById('chartSubtitle');
+  var chartFootnote = document.getElementById('chartFootnote');
+  var svg = document.getElementById('histogram');
+  var tooltip = document.getElementById('tooltip');
+  var binTableBody = document.getElementById('binTableBody');
+
+  var parsedColumns = null; // { name: { raw: [...], hadPercentSign: bool } }
+  var rowCount = 0;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = msg ? 'block' : 'none';
+  }
+
+  // --- number parsing -------------------------------------------------
+
+  function parseCell(raw) {
+    if (raw === null || raw === undefined) return null;
+    var s = String(raw).trim();
+    if (s === '') return null;
+    var hadPercent = false;
+    if (s.charAt(s.length - 1) === '%') {
+      hadPercent = true;
+      s = s.slice(0, -1).trim();
+    }
+    var negParen = false;
+    if (s.charAt(0) === '(' && s.charAt(s.length - 1) === ')') {
+      negParen = true;
+      s = s.slice(1, -1);
+    }
+    s = s.replace(/[$,\s]/g, '');
+    if (s === '' || !/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return null;
+    var v = parseFloat(s);
+    if (isNaN(v)) return null;
+    if (negParen) v = -v;
+    if (hadPercent) v = v / 100;
+    return { value: v, hadPercent: hadPercent };
+  }
+
+  // --- CSV parsing ------------------------------------------------------
+
+  function handleParsedRows(rows, fields) {
+    parsedColumns = {};
+    fields.forEach(function (name) {
+      parsedColumns[name] = { raw: [], hadPercentSign: false, numericCount: 0 };
+    });
+    rows.forEach(function (row) {
+      fields.forEach(function (name) {
+        var cell = parseCell(row[name]);
+        parsedColumns[name].raw.push(cell);
+        if (cell) {
+          parsedColumns[name].numericCount++;
+          if (cell.hadPercent) parsedColumns[name].hadPercentSign = true;
+        }
+      });
+    });
+    rowCount = rows.length;
+
+    var numericFields = fields.filter(function (name) {
+      return rowCount > 0 && parsedColumns[name].numericCount / rowCount >= 0.9;
+    });
+
+    if (numericFields.length === 0) {
+      showError('No numeric columns were found in that CSV.');
+      optionsCard.style.display = 'none';
+      resultsSection.style.display = 'none';
+      return;
+    }
+
+    showError('');
+    colSelect.innerHTML = '';
+    numericFields.forEach(function (name) {
+      var opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      colSelect.appendChild(opt);
+    });
+
+    var preferred = numericFields.find(function (n) { return /ret(urn)?/i.test(n); });
+    colSelect.value = preferred || numericFields[0];
+
+    optionsCard.style.display = 'block';
+    onColumnChange();
+    analyze();
+  }
+
+  function parseCsvText(text) {
+    var result = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
+    if (!result.data.length) {
+      showError('Could not find any data rows in that CSV.');
+      return;
+    }
+    handleParsedRows(result.data, result.meta.fields || Object.keys(result.data[0]));
+  }
+
+  function onColumnChange() {
+    var col = parsedColumns[colSelect.value];
+    isPercentCheckbox.checked = false;
+    isPercentCheckbox.disabled = col.hadPercentSign;
+    isPercentCheckbox.parentNode.title = col.hadPercentSign
+      ? 'This column already used "%" formatting, so it has been converted automatically.'
+      : '';
+  }
+
+  colSelect.addEventListener('change', function () { onColumnChange(); analyze(); });
+  isPriceCheckbox.addEventListener('change', analyze);
+  isPercentCheckbox.addEventListener('change', analyze);
+  freqSelect.addEventListener('change', analyze);
+  rfInput.addEventListener('input', analyze);
+  binSlider.addEventListener('input', function () { binCount.textContent = binSlider.value; analyze(); });
+
+  parseBtn.addEventListener('click', function () {
+    if (!csvInput.value.trim()) {
+      showError('Paste some CSV data first.');
+      return;
+    }
+    parseCsvText(csvInput.value);
+  });
+
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      csvInput.value = e.target.result;
+      parseCsvText(e.target.result);
+    };
+    reader.readAsText(file);
+  });
+
+  sampleBtn.addEventListener('click', function () {
+    csvInput.value = generateSampleCsv();
+    parseCsvText(csvInput.value);
+  });
+
+  function generateSampleCsv() {
+    var n = 504; // ~2 trading years
+    var mu = 0.0006, sigma = 0.012;
+    var lines = ['Date,Return'];
+    var date = new Date();
+    var rows = [];
+    for (var i = 0; i < n; i++) {
+      var u1 = Math.random(), u2 = Math.random();
+      var z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      rows.push(mu + sigma * z);
+    }
+    for (var j = n - 1; j >= 0; j--) {
+      var d = new Date(date);
+      d.setDate(d.getDate() - j);
+      lines.push(d.toISOString().slice(0, 10) + ',' + rows[n - 1 - j].toFixed(6));
+    }
+    return lines.join('\n');
+  }
+
+  // --- stats -----------------------------------------------------------
+
+  function mean(arr) { return arr.reduce(function (a, b) { return a + b; }, 0) / arr.length; }
+
+  function stdDev(arr, m) {
+    var n = arr.length;
+    if (n < 2) return 0;
+    var ss = arr.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0);
+    return Math.sqrt(ss / (n - 1));
+  }
+
+  function median(sorted) {
+    var n = sorted.length;
+    var mid = Math.floor(n / 2);
+    return n % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function percentile(sorted, p) {
+    var n = sorted.length;
+    if (n === 1) return sorted[0];
+    var idx = p * (n - 1);
+    var lo = Math.floor(idx), hi = Math.ceil(idx);
+    if (lo === hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  function skewness(arr, m, s) {
+    var n = arr.length;
+    if (n < 3 || s === 0) return null;
+    var m3 = arr.reduce(function (a, b) { return a + Math.pow(b - m, 3); }, 0) / n;
+    var g1 = m3 / Math.pow(s * Math.sqrt((n - 1) / n), 3);
+    return (Math.sqrt(n * (n - 1)) / (n - 2)) * g1;
+  }
+
+  function excessKurtosis(arr, m, s) {
+    var n = arr.length;
+    if (n < 4 || s === 0) return null;
+    var popVar = s * s * (n - 1) / n;
+    var m4 = arr.reduce(function (a, b) { return a + Math.pow(b - m, 4); }, 0) / n;
+    var g2 = m4 / (popVar * popVar) - 3;
+    return ((n - 1) / ((n - 2) * (n - 3))) * ((n + 1) * g2 + 6);
+  }
+
+  function fmtPct(x, d) {
+    if (x === null || x === undefined || isNaN(x)) return 'N/A';
+    return (x * 100).toFixed(d === undefined ? 2 : d) + '%';
+  }
+  function fmtNum(x, d) {
+    if (x === null || x === undefined || isNaN(x)) return 'N/A';
+    return x.toFixed(d === undefined ? 2 : d);
+  }
+
+  function analyze() {
+    if (!parsedColumns) return;
+    var colName = colSelect.value;
+    var col = parsedColumns[colName];
+    if (!col) return;
+
+    var values = col.raw
+      .filter(function (c) { return c !== null; })
+      .map(function (c) { return c.value; });
+
+    if (isPriceCheckbox.checked) {
+      var rets = [];
+      for (var i = 1; i < values.length; i++) {
+        if (values[i - 1] !== 0) rets.push((values[i] - values[i - 1]) / values[i - 1]);
+      }
+      values = rets;
+      chartFootnote.textContent = 'Returns computed as period-over-period % change of "' + colName + '", assuming rows are in chronological order.';
+    } else {
+      if (isPercentCheckbox.checked) values = values.map(function (v) { return v / 100; });
+      chartFootnote.textContent = col.hadPercentSign
+        ? '"' + colName + '" used "%" formatting in the source data; values were converted to decimals automatically.'
+        : '';
+    }
+
+    if (values.length < 2) {
+      showError('Not enough numeric values in that column to compute statistics.');
+      resultsSection.style.display = 'none';
+      return;
+    }
+    showError('');
+
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var n = values.length;
+    var m = mean(values);
+    var s = stdDev(values, m);
+    var med = median(sorted);
+    var min = sorted[0], max = sorted[n - 1];
+    var skew = skewness(values, m, s);
+    var kurt = excessKurtosis(values, m, s);
+
+    var ppy = parseInt(freqSelect.value, 10);
+    var rfAnnual = (parseFloat(rfInput.value) || 0) / 100;
+    var cumulative = values.reduce(function (acc, r) { return acc * (1 + r); }, 1) - 1;
+    var cagr = Math.pow(1 + cumulative, ppy / n) - 1;
+    var annVol = s * Math.sqrt(ppy);
+    var annReturnArith = m * ppy;
+    var sharpe = annVol !== 0 ? (annReturnArith - rfAnnual) / annVol : null;
+
+    renderStats({
+      n: n, mean: m, median: med, std: s, min: min, max: max,
+      skew: skew, kurt: kurt, cumulative: cumulative, cagr: cagr,
+      annVol: annVol, sharpe: sharpe
+    });
+
+    var fdBins = suggestBinCount(sorted);
+    if (!binSlider.dataset.userSet) {
+      binSlider.value = fdBins;
+      binCount.textContent = fdBins;
+    } else {
+      binCount.textContent = binSlider.value;
+    }
+
+    chartSubtitle.textContent = 'Distribution of ' + n.toLocaleString() + ' observations from "' + colName + '"';
+    renderHistogram(values, m, parseInt(binSlider.value, 10));
+
+    resultsSection.style.display = 'block';
+  }
+
+  binSlider.addEventListener('pointerdown', function () { binSlider.dataset.userSet = '1'; });
+
+  function suggestBinCount(sorted) {
+    var n = sorted.length;
+    var iqr = percentile(sorted, 0.75) - percentile(sorted, 0.25);
+    var range = sorted[n - 1] - sorted[0];
+    if (iqr === 0 || range === 0) return Math.max(5, Math.min(20, Math.round(Math.sqrt(n))));
+    var width = 2 * iqr * Math.pow(n, -1 / 3);
+    var bins = Math.ceil(range / width);
+    return Math.max(5, Math.min(60, bins));
+  }
+
+  function renderStats(st) {
+    var tiles = [
+      { label: 'Observations', value: st.n.toLocaleString() },
+      { label: 'Mean (period)', value: fmtPct(st.mean, 3), tone: tone(st.mean) },
+      { label: 'Median (period)', value: fmtPct(st.median, 3) },
+      { label: 'Std dev (period)', value: fmtPct(st.std, 3) },
+      { label: 'Min', value: fmtPct(st.min, 2), tone: tone(st.min) },
+      { label: 'Max', value: fmtPct(st.max, 2), tone: tone(st.max) },
+      { label: 'Skewness', value: fmtNum(st.skew, 3) },
+      { label: 'Excess kurtosis', value: fmtNum(st.kurt, 3) },
+      { label: 'Cumulative return', value: fmtPct(st.cumulative, 2), tone: tone(st.cumulative) },
+      { label: 'CAGR (annualized)', value: fmtPct(st.cagr, 2), tone: tone(st.cagr) },
+      { label: 'Annualized volatility', value: fmtPct(st.annVol, 2) },
+      { label: 'Sharpe ratio (annualized)', value: fmtNum(st.sharpe, 2), tone: tone(st.sharpe) }
+    ];
+    statGrid.innerHTML = '';
+    tiles.forEach(function (t) {
+      var div = document.createElement('div');
+      div.className = 'stat-tile';
+      div.innerHTML = '<div class="label">' + t.label + '</div><div class="value ' + (t.tone || '') + '">' + t.value + '</div>';
+      statGrid.appendChild(div);
+    });
+  }
+
+  function tone(x) {
+    if (x === null || x === undefined || isNaN(x)) return '';
+    if (x > 0) return 'good';
+    if (x < 0) return 'critical';
+    return '';
+  }
+
+  // --- histogram rendering ---------------------------------------------
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  function roundedTopPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h);
+    if (h <= 0) return '';
+    return [
+      'M', x, y + h,
+      'L', x, y + r,
+      'Q', x, y, x + r, y,
+      'L', x + w - r, y,
+      'Q', x + w, y, x + w, y + r,
+      'L', x + w, y + h,
+      'Z'
+    ].join(' ');
+  }
+
+  function niceStep(rough) {
+    var pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
+    var norm = rough / pow10;
+    var step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+    return step * pow10;
+  }
+
+  function renderHistogram(values, meanVal, numBins) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    binTableBody.innerHTML = '';
+
+    var W = 800, H = 400;
+    var margin = { top: 24, right: 20, bottom: 40, left: 52 };
+    var plotW = W - margin.left - margin.right;
+    var plotH = H - margin.top - margin.bottom;
+
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (min === max) { min -= 0.01; max += 0.01; }
+    var binWidth = (max - min) / numBins;
+
+    var bins = new Array(numBins).fill(0);
+    values.forEach(function (v) {
+      var idx = Math.floor((v - min) / binWidth);
+      if (idx >= numBins) idx = numBins - 1;
+      if (idx < 0) idx = 0;
+      bins[idx]++;
+    });
+
+    var maxCount = Math.max.apply(null, bins);
+    var yStep = niceStep(maxCount / 4 || 1);
+    var yMax = Math.ceil(maxCount / yStep) * yStep || 1;
+
+    function xPix(v) { return margin.left + ((v - min) / (max - min)) * plotW; }
+    function yPix(c) { return margin.top + plotH - (c / yMax) * plotH; }
+
+    // gridlines + y axis labels
+    var ticks = Math.round(yMax / yStep);
+    for (var t = 0; t <= ticks; t++) {
+      var val = t * yStep;
+      var y = yPix(val);
+      svg.appendChild(el('line', { x1: margin.left, x2: W - margin.right, y1: y, y2: y, class: 'grid-line' }));
+      var label = el('text', { x: margin.left - 8, y: y + 3, class: 'axis-text', 'text-anchor': 'end' });
+      label.textContent = Math.round(val).toLocaleString();
+      svg.appendChild(label);
+    }
+
+    // baseline
+    svg.appendChild(el('line', { x1: margin.left, x2: W - margin.right, y1: margin.top + plotH, y2: margin.top + plotH, class: 'baseline-line' }));
+
+    // bars
+    var gap = 2;
+    var slotW = plotW / numBins;
+    var barW = Math.max(1, slotW - gap);
+
+    bins.forEach(function (count, i) {
+      var binStart = min + i * binWidth;
+      var binEnd = binStart + binWidth;
+      var x = margin.left + i * slotW + gap / 2;
+      var barH = plotH - (yPix(count) - margin.top);
+      var y = yPix(count);
+
+      var path = el('path', { d: roundedTopPath(x, y, barW, barH, 3), class: 'bar' });
+      svg.appendChild(path);
+
+      var hit = el('rect', {
+        x: x, y: margin.top, width: barW, height: plotH, class: 'bar-hit'
+      });
+      hit.addEventListener('mouseenter', function (evt) { showTooltip(evt, binStart, binEnd, count, values.length); });
+      hit.addEventListener('mousemove', function (evt) { positionTooltip(evt); });
+      hit.addEventListener('mouseleave', hideTooltip);
+      svg.appendChild(hit);
+
+      var row = document.createElement('tr');
+      row.innerHTML = '<td>' + fmtPct(binStart, 2) + ' to ' + fmtPct(binEnd, 2) + '</td>' +
+        '<td>' + count + '</td>' +
+        '<td>' + (values.length ? (count / values.length * 100).toFixed(1) : '0.0') + '%</td>';
+      binTableBody.appendChild(row);
+    });
+
+    // x axis ticks (subset)
+    var xTickCount = Math.min(numBins + 1, 8);
+    for (var xt = 0; xt <= xTickCount; xt++) {
+      var frac = xt / xTickCount;
+      var v = min + frac * (max - min);
+      var xp = xPix(v);
+      var lbl = el('text', { x: xp, y: margin.top + plotH + 18, class: 'axis-text', 'text-anchor': 'middle' });
+      lbl.textContent = fmtPct(v, 1);
+      svg.appendChild(lbl);
+    }
+
+    // mean line
+    var meanX = xPix(meanVal);
+    svg.appendChild(el('line', { x1: meanX, x2: meanX, y1: margin.top, y2: margin.top + plotH, class: 'mean-line' }));
+    var meanLabel = el('text', { x: meanX, y: margin.top - 8, class: 'mean-label', 'text-anchor': 'middle' });
+    meanLabel.textContent = 'Mean ' + fmtPct(meanVal, 2);
+    svg.appendChild(meanLabel);
+  }
+
+  function showTooltip(evt, binStart, binEnd, count, total) {
+    tooltip.innerHTML = fmtPct(binStart, 2) + ' &ndash; ' + fmtPct(binEnd, 2) + '<br>' +
+      count + ' obs (' + (total ? (count / total * 100).toFixed(1) : '0.0') + '%)';
+    tooltip.style.opacity = '1';
+    positionTooltip(evt);
+  }
+  function positionTooltip(evt) {
+    var wrapRect = svg.parentElement.getBoundingClientRect();
+    tooltip.style.left = (evt.clientX - wrapRect.left) + 'px';
+    tooltip.style.top = (evt.clientY - wrapRect.top) + 'px';
+  }
+  function hideTooltip() { tooltip.style.opacity = '0'; }
+})();
+</script>
+</body>
+</html>
