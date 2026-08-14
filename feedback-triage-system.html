@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback Triage System</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --good:           #0ca30c;
+    --warning:        #b3790a;
+    --critical:       #e34948;
+    --card-shadow:    0 1px 2px rgba(11,11,11,0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --good:           #0ca30c;
+      --warning:        #c98500;
+      --critical:       #e66767;
+      --card-shadow:    0 1px 2px rgba(0,0,0,0.4);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0 0 24px; color: var(--text-secondary); font-size: 14px; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+  }
+  .card h2 { font-size: 15px; margin: 0 0 14px; color: var(--text-primary); }
+
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    resize: vertical;
+    font: inherit;
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+  }
+
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--series-1);
+    color: #fff;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--text-primary); }
+  button:hover { filter: brightness(1.08); }
+
+  #errorBox {
+    display: none;
+    background: var(--page-plane);
+    border: 1px solid var(--critical);
+    color: var(--critical);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-top: 12px;
+  }
+
+  #summarySection, #resultsSection { display: none; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 14px;
+  }
+  .stat-tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .stat-tile .value { font-size: 20px; font-weight: 600; font-variant-numeric: proportional-nums; }
+  .stat-tile .value.good { color: var(--good); }
+  .stat-tile .value.warning { color: var(--warning); }
+  .stat-tile .value.critical { color: var(--critical); }
+
+  .result-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    background: var(--page-plane);
+  }
+  .result-card .feedback-text {
+    font-size: 13.5px;
+    color: var(--text-primary);
+    margin: 0 0 10px;
+    white-space: pre-wrap;
+  }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-secondary);
+  }
+  .badge.priority-high { color: #fff; background: var(--critical); border-color: var(--critical); }
+  .badge.priority-medium { color: #fff; background: var(--warning); border-color: var(--warning); }
+  .badge.priority-low { color: #fff; background: var(--good); border-color: var(--good); }
+  .badge.category { color: var(--series-1); border-color: var(--series-1); background: transparent; }
+
+  .meta-line { font-size: 12.5px; color: var(--text-secondary); margin: 0; }
+  .meta-line strong { color: var(--text-primary); }
+  .reason { font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 0; }
+
+  table.summary-table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 12.5px; }
+  table.summary-table th, table.summary-table td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--gridline);
+  }
+  table.summary-table th { color: var(--text-secondary); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Feedback Triage System</h1>
+    <p>Paste user feedback (one item per line) to classify it, assign a priority, and route it to the right team.</p>
+  </header>
+
+  <div class="card">
+    <h2>1. Feedback</h2>
+    <textarea id="feedbackInput" placeholder="The app crashes every time I try to check out.&#10;It would be great if you could add dark mode.&#10;Your support team never responds, I've been waiting a week.&#10;Love the new dashboard, it's so much faster now!"></textarea>
+    <div class="hint">Each non-empty line is treated as a separate piece of feedback.</div>
+    <div class="row">
+      <button id="triageBtn">Triage feedback</button>
+      <button class="secondary" id="sampleBtn" type="button">Load sample feedback</button>
+    </div>
+    <div id="errorBox"></div>
+  </div>
+
+  <div class="card" id="summarySection">
+    <h2>2. Summary</h2>
+    <div class="stat-grid" id="statGrid"></div>
+    <table class="summary-table" id="teamTable">
+      <thead><tr><th>Team</th><th>Items routed</th></tr></thead>
+      <tbody id="teamTableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card" id="resultsSection">
+    <h2>3. Triage results</h2>
+    <div id="resultsList"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var feedbackInput = document.getElementById('feedbackInput');
+  var triageBtn = document.getElementById('triageBtn');
+  var sampleBtn = document.getElementById('sampleBtn');
+  var errorBox = document.getElementById('errorBox');
+  var summarySection = document.getElementById('summarySection');
+  var resultsSection = document.getElementById('resultsSection');
+  var statGrid = document.getElementById('statGrid');
+  var teamTableBody = document.getElementById('teamTableBody');
+  var resultsList = document.getElementById('resultsList');
+
+  var TEAM_BY_CATEGORY = {
+    'Bug': 'Engineering',
+    'Feature Request': 'Product',
+    'Complaint': 'Customer Success',
+    'Positive Feedback': 'Marketing',
+    'Other': 'Manual Triage'
+  };
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = msg ? 'block' : 'none';
+  }
+
+  function anyMatch(text, phrases) {
+    for (var i = 0; i < phrases.length; i++) {
+      if (text.indexOf(phrases[i]) !== -1) return phrases[i];
+    }
+    return null;
+  }
+
+  function countMatches(text, phrases) {
+    var count = 0;
+    phrases.forEach(function (p) { if (text.indexOf(p) !== -1) count++; });
+    return count;
+  }
+
+  // --- category keyword banks --------------------------------------------
+
+  var BUG_WORDS = [
+    'bug', 'broken', 'crash', 'crashes', 'crashed', 'crashing', 'glitch', 'glitchy',
+    "doesn't work", "does not work", "don't work", 'not working', "won't load",
+    'will not load', "won't open", "can't open", 'freezes', 'freezing', 'frozen',
+    'stuck', 'fails', 'failed', 'failing', 'exception', 'error message', ' 404',
+    ' 500', 'blank screen', 'white screen', 'grayed out', "won't save", "doesn't save",
+    'lost my data', 'keeps crashing', 'infinite loop', 'loading forever',
+    'charged twice', 'double charged', 'charged me twice', 'overcharged',
+    'billed incorrectly', 'missing order', 'order never arrived', 'order is missing',
+    'never received my order', 'lost my order'
+  ];
+
+  var FEATURE_WORDS = [
+    'please add', 'could you add', 'can you add', 'would be great if', 'would love',
+    'feature request', 'suggestion:', 'it would be nice', 'wish there was', 'wish you had',
+    'add support for', 'please support', 'i want the ability to', "i'd like to see",
+    'could you implement', 'any plans to add', 'would be nice to have', 'feature idea'
+  ];
+
+  var COMPLAINT_WORDS = [
+    'disappointed', 'frustrated', 'frustrating', 'unhappy', 'terrible', 'awful',
+    'poor service', 'poor support', 'no response', 'never responds', "haven't heard back",
+    'rude', 'overpriced', 'too expensive', 'cancel my subscription', 'cancel my account',
+    'worst', 'hate', 'waste of money', 'waiting for days', 'been waiting', 'ignored my',
+    'unacceptable', 'ridiculous'
+  ];
+
+  var POSITIVE_WORDS = [
+    'love', 'great job', 'awesome', 'amazing', 'thank you', 'thanks so much', 'excellent',
+    'fantastic', 'best app', 'best tool', 'happy with', 'works great', 'impressed',
+    'so helpful', 'really helpful', 'well done', 'nice work', 'perfect', 'appreciate'
+  ];
+
+  // --- severity flags ------------------------------------------------------
+
+  var BLOCKING_PHRASES = [
+    "can't log in", 'cannot log in', "can't access", 'cannot access', "can't check out",
+    "can't checkout", 'cannot checkout', "won't let me", 'unable to', 'completely broken',
+    'totally broken', 'down for everyone', 'not working at all', 'lost all my data',
+    'lost my data', 'security issue', 'security vulnerability', 'data breach', 'hacked',
+    "can't use the app at all", 'app is unusable', "can't complete my purchase",
+    'cannot complete my purchase', "can't complete my order", 'cannot complete my order',
+    "can't finish my order", 'cannot finish my order', "can't place my order",
+    'cannot place my order', "can't complete checkout", 'cannot complete checkout'
+  ];
+
+  var FINANCIAL_PHRASES = [
+    'charged twice', 'double charged', 'charged me twice', 'refund', 'money missing',
+    'payment failed', 'payment error', 'billed incorrectly', 'overcharged',
+    'missing order', 'order never arrived', 'never received my order', 'order is missing',
+    "didn't receive my order", 'did not receive my order', 'lost my order'
+  ];
+
+  var URGENCY_WORDS = ['urgent', 'asap', 'immediately', 'emergency', 'critical'];
+
+  var MINOR_WORDS = ['minor', 'small issue', 'slight', 'typo', 'cosmetic', 'just a small', 'tiny issue'];
+
+  var QUESTION_STARTERS = ['how do i', 'how can i', 'what is', 'where can i', 'where is', 'does this', 'is there a way', 'can i'];
+
+  function classify(rawText) {
+    var text = ' ' + rawText.toLowerCase() + ' ';
+
+    var scores = {
+      'Bug': countMatches(text, BUG_WORDS),
+      'Feature Request': countMatches(text, FEATURE_WORDS),
+      'Complaint': countMatches(text, COMPLAINT_WORDS),
+      'Positive Feedback': countMatches(text, POSITIVE_WORDS)
+    };
+
+    var order = ['Bug', 'Feature Request', 'Complaint', 'Positive Feedback'];
+    var category = 'Other';
+    var best = 0;
+    order.forEach(function (cat) {
+      if (scores[cat] > best) { best = scores[cat]; category = cat; }
+    });
+
+    var isQuestion = category === 'Other' && (rawText.trim().indexOf('?') !== -1 || anyMatch(text, QUESTION_STARTERS));
+
+    var blocking = anyMatch(text, BLOCKING_PHRASES);
+    var financial = anyMatch(text, FINANCIAL_PHRASES);
+    var urgent = anyMatch(text, URGENCY_WORDS);
+    var minor = anyMatch(text, MINOR_WORDS);
+
+    var priority = 'Low';
+    var reasonParts = [];
+
+    if (category === 'Positive Feedback') {
+      priority = 'Low';
+      reasonParts.push('positive sentiment with no reported issue');
+    } else if (blocking || financial || urgent) {
+      priority = 'High';
+      var trigger = blocking || financial || urgent;
+      reasonParts.push('flagged as urgent/blocking ("' + trigger + '")');
+    } else if (category === 'Bug') {
+      priority = minor ? 'Low' : 'Medium';
+      reasonParts.push(minor ? 'cosmetic/minor bug, not blocking usage' : 'functional issue affects usability but service is still usable');
+    } else if (category === 'Complaint') {
+      priority = minor ? 'Low' : 'Medium';
+      reasonParts.push(minor ? 'minor dissatisfaction' : 'negative experience reported, no financial or blocking impact detected');
+    } else if (category === 'Feature Request') {
+      priority = 'Low';
+      reasonParts.push('non-urgent enhancement request');
+    } else {
+      priority = 'Low';
+      reasonParts.push(isQuestion ? 'informational question' : 'does not clearly match a defined category');
+    }
+
+    var reason = reasonParts.join('; ');
+    reason = reason.charAt(0).toUpperCase() + reason.slice(1) + '.';
+
+    return {
+      text: rawText,
+      category: category,
+      priority: priority,
+      team: TEAM_BY_CATEGORY[category],
+      reason: reason
+    };
+  }
+
+  // --- rendering -------------------------------------------------------
+
+  function priorityClass(p) {
+    if (p === 'High') return 'priority-high';
+    if (p === 'Medium') return 'priority-medium';
+    return 'priority-low';
+  }
+
+  function priorityTone(p) {
+    if (p === 'High') return 'critical';
+    if (p === 'Medium') return 'warning';
+    return 'good';
+  }
+
+  function escapeHtml(s) {
+    var div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  function renderResults(results) {
+    var counts = { High: 0, Medium: 0, Low: 0 };
+    var teamCounts = {};
+    results.forEach(function (r) {
+      counts[r.priority]++;
+      teamCounts[r.team] = (teamCounts[r.team] || 0) + 1;
+    });
+
+    statGrid.innerHTML = '';
+    var tiles = [
+      { label: 'Total items', value: results.length, tone: '' },
+      { label: 'High priority', value: counts.High, tone: 'critical' },
+      { label: 'Medium priority', value: counts.Medium, tone: 'warning' },
+      { label: 'Low priority', value: counts.Low, tone: 'good' }
+    ];
+    tiles.forEach(function (t) {
+      var div = document.createElement('div');
+      div.className = 'stat-tile';
+      div.innerHTML = '<div class="label">' + t.label + '</div><div class="value ' + t.tone + '">' + t.value + '</div>';
+      statGrid.appendChild(div);
+    });
+
+    teamTableBody.innerHTML = '';
+    Object.keys(TEAM_BY_CATEGORY).map(function (c) { return TEAM_BY_CATEGORY[c]; })
+      .filter(function (t, i, arr) { return arr.indexOf(t) === i; })
+      .forEach(function (team) {
+        var row = document.createElement('tr');
+        row.innerHTML = '<td>' + team + '</td><td>' + (teamCounts[team] || 0) + '</td>';
+        teamTableBody.appendChild(row);
+      });
+
+    resultsList.innerHTML = '';
+    results.forEach(function (r) {
+      var card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML =
+        '<p class="feedback-text">"' + escapeHtml(r.text) + '"</p>' +
+        '<div class="badge-row">' +
+          '<span class="badge category">' + r.category + '</span>' +
+          '<span class="badge ' + priorityClass(r.priority) + '">' + r.priority + ' priority</span>' +
+        '</div>' +
+        '<p class="meta-line"><strong>Assigned team:</strong> ' + r.team + '</p>' +
+        '<p class="reason"><strong>Reason:</strong> ' + escapeHtml(r.reason) + '</p>';
+      resultsList.appendChild(card);
+    });
+
+    summarySection.style.display = 'block';
+    resultsSection.style.display = 'block';
+  }
+
+  function triage() {
+    var lines = feedbackInput.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) {
+      showError('Paste at least one piece of feedback first.');
+      summarySection.style.display = 'none';
+      resultsSection.style.display = 'none';
+      return;
+    }
+    showError('');
+    var results = lines.map(classify);
+    renderResults(results);
+  }
+
+  triageBtn.addEventListener('click', triage);
+
+  sampleBtn.addEventListener('click', function () {
+    feedbackInput.value = [
+      "The app crashes every time I try to check out, I can't complete my purchase.",
+      "It would be great if you could add a dark mode option.",
+      "Your support team never responds, I've been waiting a week for a reply.",
+      "Love the new dashboard, it's so much faster now! Thank you!",
+      "I was charged twice for the same order, please refund the extra charge urgently.",
+      "How do I export my data to CSV?",
+      "The export button is grayed out and does nothing when I click it.",
+      "Just a small typo on the settings page, says 'Recieve' instead of 'Receive'."
+    ].join('\n');
+    triage();
+  });
+})();
+</script>
+</body>
+</html>
