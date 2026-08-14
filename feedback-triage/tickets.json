@@ -1,0 +1,16 @@
+[
+  {
+    "feedback_id": "f9a98048",
+    "text": "App crashes every time I try to export a PDF, losing all my work",
+    "metadata": {
+      "source": "app_store",
+      "user_id": null
+    },
+    "category": "bug",
+    "priority": "high",
+    "assigned_team": "Engineering (Urgent)",
+    "judge_notes": "priority seems too high for this category",
+    "human_reviewed": false,
+    "created_at": "2026-08-14T06:23:57.365090+00:00"
+  }
+]
