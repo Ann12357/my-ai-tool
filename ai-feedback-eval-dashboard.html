@@ -316,11 +316,9 @@
   var CATEGORY_OPTIONS = ["Bug", "Feature Request", "Complaint", "Positive Feedback", "Other"];
   var PRIORITY_OPTIONS = ["High", "Medium", "Low"];
   var TEAM_OPTIONS = ["Engineering", "Product", "Customer Success", "Marketing", "Manual Triage"];
-  var RATING_OPTIONS = ["Good", "Acceptable", "Poor"];
 
   var CATEGORY_COLOR = { "bug": "series-1", "feature request": "series-2", "complaint": "series-3", "positive feedback": "series-4", "other": "series-5" };
   var PRIORITY_COLOR = { "high": "critical", "medium": "warning", "low": "good" };
-  var RATING_COLOR = { "good": "good", "acceptable": "warning", "poor": "critical" };
 
   var DEFAULT_PROMPT = "You are an AI assistant that reviews user feedback for a food delivery app.\nFor each piece of feedback:\n\n1. Classify it into one category:\n\n* Bug\n* Feature Request\n* Complaint\n* Positive Feedback\n* Other\n\n2. Assign a priority:\n\n* High\n* Medium\n* Low\n\n3. Route it to the appropriate team:\n\n* Bug → Engineering\n* Feature Request → Product\n* Complaint → Customer Success\n* Positive Feedback → Marketing\n* Other → Manual Triage\n\nReturn:\n\n* Category\n* Priority\n* Assigned Team\n* Short Reason\n\nUse only the information in the user feedback and do not invent details.";
 
@@ -553,21 +551,21 @@
 
   // ---------- Human Review / Ground Truth ----------
   function draftFor(id) {
-    if (!state.humanDraft[id]) state.humanDraft[id] = { category: "", priority: "", team: "", rating: "" };
+    if (!state.humanDraft[id]) state.humanDraft[id] = { category: "", priority: "", team: "" };
     return state.humanDraft[id];
   }
 
   function reviewIsComplete() {
     return CASES.every(function (c) {
       var d = state.humanDraft[c.id];
-      return d && d.category && d.priority && d.team && d.rating;
+      return d && d.category && d.priority && d.team;
     });
   }
 
   function completeCount() {
     return CASES.filter(function (c) {
       var d = state.humanDraft[c.id];
-      return d && d.category && d.priority && d.team && d.rating;
+      return d && d.category && d.priority && d.team;
     }).length;
   }
 
@@ -613,12 +611,11 @@
         '<td><select class="gt-select" data-case="' + c.id + '" data-field="category">' + optionList(CATEGORY_OPTIONS, d.category) + "</select></td>" +
         '<td><select class="gt-select" data-case="' + c.id + '" data-field="priority">' + optionList(PRIORITY_OPTIONS, d.priority) + "</select></td>" +
         '<td><select class="gt-select" data-case="' + c.id + '" data-field="team">' + optionList(TEAM_OPTIONS, d.team) + "</select></td>" +
-        '<td><select class="gt-select" data-case="' + c.id + '" data-field="rating">' + optionList(RATING_OPTIONS, d.rating) + "</select></td>" +
         "</tr>";
     }).join("");
 
     document.getElementById("humanReviewTable").innerHTML =
-      "<thead><tr><th>ID</th><th>Feedback</th><th>Human Category</th><th>Human Priority</th><th>Human Team</th><th>Human Rating</th></tr></thead>" +
+      "<thead><tr><th>ID</th><th>Feedback</th><th>Human Category</th><th>Human Priority</th><th>Human Team</th></tr></thead>" +
       "<tbody>" + rows + "</tbody>";
 
     Array.prototype.forEach.call(document.querySelectorAll(".gt-select"), function (sel) {
@@ -705,7 +702,6 @@
         return '<tr class="row-fail"><td>' + escapeHtml(c.id) + '</td>' +
           '<td class="feedback-cell">' + escapeHtml(c.feedback) + '</td>' +
           '<td colspan="3" style="color:var(--status-critical)">Model run failed or missing</td>' +
-          '<td>' + pill(g.rating, RATING_COLOR[norm(g.rating)] || "neutral") + '</td>' +
           '<td><span class="badge-result badge-fail">Error</span></td></tr>';
       }
       function cmp(mv, gv, ok) {
@@ -717,12 +713,11 @@
         '<td>' + cmp(m.category, g.category, row.cOk) + '</td>' +
         '<td>' + cmp(m.priority, g.priority, row.pOk) + '</td>' +
         '<td>' + cmp(m.team, g.team, row.tOk) + '</td>' +
-        '<td>' + pill(g.rating, RATING_COLOR[norm(g.rating)] || "neutral") + '</td>' +
         '<td><span class="badge-result ' + (row.pass ? "badge-pass" : "badge-fail") + '">' + (row.pass ? "Pass ✓" : "Fail ✗") + '</span></td></tr>';
     }).join("");
 
     document.getElementById("comparisonTable").innerHTML =
-      "<thead><tr><th>ID</th><th>Feedback</th><th>Category</th><th>Priority</th><th>Team</th><th>Human Rating</th><th>Result</th></tr></thead>" +
+      "<thead><tr><th>ID</th><th>Feedback</th><th>Category</th><th>Priority</th><th>Team</th><th>Result</th></tr></thead>" +
       "<tbody>" + rows + "</tbody>";
 
     document.getElementById("nextVersionNum").textContent = state.versions.length + 1;
