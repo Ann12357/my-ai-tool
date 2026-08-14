@@ -85,7 +85,9 @@
     padding: 8px 10px;
   }
   textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
+  textarea.note-field { min-height: 44px; resize: vertical; }
   select { cursor: pointer; }
+  select:disabled, input:disabled { opacity: 0.75; cursor: not-allowed; }
 
   .row { display: flex; flex-wrap: wrap; gap: 16px; }
   .row > div { flex: 1 1 200px; }
@@ -117,6 +119,28 @@
     border-radius: 8px;
     padding: 10px 14px;
     font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .locked-banner {
+    background: rgba(12,163,12,0.10);
+    border: 1px solid rgba(12,163,12,0.35);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .lock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
     margin-bottom: 14px;
   }
 
@@ -176,10 +200,14 @@
   .case-card summary .case-chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .case-body { padding: 0 14px 16px; border-top: 1px solid var(--gridline); }
   .case-body .feedback-full { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--text-primary); }
+  .block-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.02em; margin: 14px 0 8px; }
+  .pred-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 6px; }
+  .pred-col .field-name { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+  .pred-col .field-val { font-size: 13px; font-weight: 600; }
   .compare-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-  .compare-col h4 { margin: 0 0 6px; font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.02em; }
   .compare-col .field-row { font-size: 13px; margin-bottom: 4px; }
   .compare-col .field-name { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+  .human-input-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
   .reasoning-box { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
   .rating-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .rating-row .rating-label { font-size: 12px; color: var(--text-secondary); min-width: 130px; }
@@ -209,7 +237,7 @@
 <div class="wrap">
   <header>
     <h1>AI Evaluation Dashboard</h1>
-    <p>Label ground truth on 15 real food-delivery feedback cases, run your triage prompt against the OpenAI API, and track accuracy across prompt versions.</p>
+    <p>Run your triage prompt on all 15 food-delivery feedback cases, review each result to record your ground truth, then track accuracy across prompt versions.</p>
   </header>
 
   <!-- API SETTINGS -->
@@ -252,56 +280,39 @@
     <p class="note">Allowed labels — Category: <code>Bug Report, Feature Request, Complaint, Compliment, Question</code>. Priority: <code>Critical, High, Medium, Low</code>. Team: <code>Engineering, Payments, Delivery Ops, Product, Customer Support</code>.</p>
   </div>
 
-  <!-- GROUND TRUTH -->
-  <div class="card">
-    <h2>3. Ground truth labels <span id="gtProgress" class="kv"></span></h2>
-    <p class="card-sub">Label all 15 cases yourself. These are what the model's output gets graded against.</p>
-    <div style="overflow-x:auto;">
-      <table id="gtTable">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Channel / Tier</th>
-            <th>Feedback</th>
-            <th>Category</th>
-            <th>Priority</th>
-            <th>Team</th>
-          </tr>
-        </thead>
-        <tbody id="gtTableBody"></tbody>
-      </table>
-    </div>
-  </div>
-
   <!-- RUN -->
   <div class="card">
-    <h2>4. Run evaluation</h2>
-    <div id="runWarning"></div>
+    <h2>3. Run the prompt</h2>
+    <p class="card-sub">Run the prompt on all 15 cases first. You'll review the model's output and record your ground truth afterward.</p>
     <button class="btn btn-primary" id="runBtn" type="button">Run prompt on all 15 cases</button>
-    <button class="btn" id="saveVersionBtn" type="button" disabled>Save this run as a version</button>
     <div id="runStatusWrap" style="display:none;">
       <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%;"></div></div>
       <p class="kv" id="runStatusText"></p>
     </div>
   </div>
 
+  <!-- RESULTS + HUMAN REVIEW -->
+  <div class="card" id="resultsCard" style="display:none;">
+    <h2>4. Results &amp; human review</h2>
+    <p class="card-sub" id="resultsSubtext"></p>
+    <div class="lock-row" id="lockRow"></div>
+    <div id="resultsList"></div>
+  </div>
+
   <!-- SCORES -->
   <div class="card" id="scoreCard" style="display:none;">
     <h2>5. Scores</h2>
+    <p class="card-sub">Calculated against your saved ground truth.</p>
     <div class="stat-grid" id="statGrid"></div>
-  </div>
-
-  <!-- RESULTS -->
-  <div class="card" id="resultsCard" style="display:none;">
-    <h2>6. Per-case results</h2>
-    <p class="card-sub">Expand a case to see the full comparison, the model's reasoning, and to add your own quality rating.</p>
-    <div id="resultsList"></div>
+    <div class="row" style="margin-top:16px;">
+      <button class="btn" id="saveVersionBtn" type="button">Save this run as a version</button>
+    </div>
   </div>
 
   <!-- VERSIONS -->
   <div class="card">
-    <h2>7. Saved versions</h2>
-    <p class="card-sub">Save a run to compare prompt versions over time.</p>
+    <h2>6. Saved versions</h2>
+    <p class="card-sub">Save a run to compare prompt versions over time. Ground truth stays fixed across versions once it's locked.</p>
     <div id="versionsEmpty" class="kv">No versions saved yet.</div>
     <div id="versionsChartWrap" style="display:none;">
       <div class="bar-chart" id="versionsChart"></div>
@@ -315,7 +326,7 @@
             <th>Category</th>
             <th>Priority</th>
             <th>Routing</th>
-            <th>Overall</th>
+            <th>Exact match</th>
             <th>Manual (G/A/P)</th>
             <th id="judgeColHeader" style="display:none;">Judge avg</th>
             <th>Actions</th>
@@ -377,15 +388,16 @@ Respond with ONLY the JSON object. No markdown, no extra text.`;
 
 // ---------- Storage keys ----------
 const LS = {
-  groundTruth: "aiEval_groundTruth_v1",
-  prompt: "aiEval_systemPrompt_v1",
-  apiKey: "aiEval_apiKey_v1",
-  model: "aiEval_model_v1",
-  judgeEnabled: "aiEval_judgeEnabled_v1",
-  judgeModel: "aiEval_judgeModel_v1",
-  currentRun: "aiEval_currentRun_v1",
-  manualRatings: "aiEval_manualRatings_v1",
-  versions: "aiEval_versions_v1"
+  groundTruth: "aiEval_groundTruth_v2",
+  gtLocked: "aiEval_gtLocked_v2",
+  prompt: "aiEval_systemPrompt_v2",
+  apiKey: "aiEval_apiKey_v2",
+  model: "aiEval_model_v2",
+  judgeEnabled: "aiEval_judgeEnabled_v2",
+  judgeModel: "aiEval_judgeModel_v2",
+  currentRun: "aiEval_currentRun_v2",
+  perRunHuman: "aiEval_perRunHuman_v2",
+  versions: "aiEval_versions_v2"
 };
 
 function loadJSON(key, fallback) {
@@ -397,11 +409,19 @@ function loadJSON(key, fallback) {
 function saveJSON(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
 
 // ---------- State ----------
+// groundTruth: id -> {category, priority, team}. Editable until locked.
 let groundTruth = loadJSON(LS.groundTruth, {});
 FEEDBACK.forEach(f => { if (!groundTruth[f.id]) groundTruth[f.id] = { category: "", priority: "", team: "" }; });
 
-let manualRatings = loadJSON(LS.manualRatings, {}); // id -> "Good"|"Acceptable"|"Poor"
-let currentRun = loadJSON(LS.currentRun, null); // { timestamp, model, results: { id: {category,priority,team,reasoning,error,judgeRating,judgeJustification,judgeError} } }
+// Once true, ground truth is fixed and reused for every future run — never overwritten by a rerun.
+let groundTruthLocked = loadJSON(LS.gtLocked, false);
+
+// perRunHuman: id -> {rating, note} — applies to the CURRENT run only, reset each time the prompt is rerun.
+let perRunHuman = loadJSON(LS.perRunHuman, {});
+
+// currentRun: { timestamp, model, judgeEnabled, judgeModel, results: { id: {category,priority,team,reasoning,error,judgeRating,judgeJustification,judgeError} } }
+let currentRun = loadJSON(LS.currentRun, null);
+
 let versions = loadJSON(LS.versions, []);
 let isRunning = false;
 
@@ -433,63 +453,30 @@ $("resetPromptBtn").addEventListener("click", () => {
   localStorage.setItem(LS.prompt, DEFAULT_PROMPT);
 });
 
-// ---------- Ground truth table ----------
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 function optionsHTML(list, selected) {
   let html = '<option value="">— select —</option>';
   list.forEach(v => { html += `<option value="${v}"${v === selected ? " selected" : ""}>${v}</option>`; });
   return html;
 }
+function norm(s) { return (s || "").trim().toLowerCase(); }
+function fmtPct(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%"; }
 
-function renderGroundTruthTable() {
-  const body = $("gtTableBody");
-  body.innerHTML = FEEDBACK.map(f => {
+// ---------- Ground truth lock progress ----------
+function gtCompleteCount() {
+  return FEEDBACK.filter(f => {
     const gt = groundTruth[f.id];
-    return `<tr data-id="${f.id}">
-      <td class="id-cell">${f.id}</td>
-      <td class="kv">${f.channel}<br>${f.tier}</td>
-      <td class="feedback-cell">${escapeHTML(f.text)}</td>
-      <td><select data-field="category">${optionsHTML(CATEGORIES, gt.category)}</select></td>
-      <td><select data-field="priority">${optionsHTML(PRIORITIES, gt.priority)}</select></td>
-      <td><select data-field="team">${optionsHTML(TEAMS, gt.team)}</select></td>
-    </tr>`;
-  }).join("");
-
-  body.querySelectorAll("select").forEach(sel => {
-    sel.addEventListener("change", (e) => {
-      const tr = e.target.closest("tr");
-      const id = tr.getAttribute("data-id");
-      const field = e.target.getAttribute("data-field");
-      groundTruth[id][field] = e.target.value;
-      saveJSON(LS.groundTruth, groundTruth);
-      updateGTProgress();
-      renderRunWarning();
-      if (currentRun) { renderScores(); renderResults(); }
-    });
-  });
-
-  updateGTProgress();
-}
-
-function updateGTProgress() {
-  const total = FEEDBACK.length * 3;
-  let filled = 0;
-  FEEDBACK.forEach(f => {
-    const gt = groundTruth[f.id];
-    ["category", "priority", "team"].forEach(k => { if (gt[k]) filled++; });
-  });
-  $("gtProgress").textContent = `(${filled} / ${total} fields labeled)`;
-}
-
-function escapeHTML(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return gt.category && gt.priority && gt.team;
+  }).length;
 }
 
 // ---------- Scoring ----------
-function norm(s) { return (s || "").trim().toLowerCase(); }
-
-function computeScores(results, gtMap) {
+function computeScores(results, gtMap, humanLookup) {
   const fields = ["category", "priority", "team"];
   const counts = { category: { correct: 0, total: 0 }, priority: { correct: 0, total: 0 }, team: { correct: 0, total: 0 } };
+  let exactCorrect = 0, exactTotal = 0;
   let goodCount = 0, acceptableCount = 0, poorCount = 0, judgeSum = 0, judgeCount = 0;
 
   FEEDBACK.forEach(f => {
@@ -501,10 +488,16 @@ function computeScores(results, gtMap) {
         if (!r.error && norm(r[field]) === norm(gt[field])) counts[field].correct++;
       }
     });
-    const rating = manualRatingFor(f.id, results);
-    if (rating === "Good") goodCount++;
-    else if (rating === "Acceptable") acceptableCount++;
-    else if (rating === "Poor") poorCount++;
+    if (gt.category && gt.priority && gt.team) {
+      exactTotal++;
+      if (!r.error && norm(r.category) === norm(gt.category) && norm(r.priority) === norm(gt.priority) && norm(r.team) === norm(gt.team)) {
+        exactCorrect++;
+      }
+    }
+    const human = (humanLookup(f.id)) || {};
+    if (human.rating === "Good") goodCount++;
+    else if (human.rating === "Acceptable") acceptableCount++;
+    else if (human.rating === "Poor") poorCount++;
     if (r.judgeRating) {
       judgeCount++;
       judgeSum += r.judgeRating === "Good" ? 100 : r.judgeRating === "Acceptable" ? 50 : 0;
@@ -515,20 +508,11 @@ function computeScores(results, gtMap) {
   const categoryAcc = pct(counts.category);
   const priorityAcc = pct(counts.priority);
   const routingAcc = pct(counts.team);
-  const parts = [categoryAcc, priorityAcc, routingAcc].filter(v => v !== null);
-  const overall = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+  const exactMatchRate = exactTotal > 0 ? (100 * exactCorrect / exactTotal) : null;
   const judgeAvg = judgeCount ? judgeSum / judgeCount : null;
 
-  return { categoryAcc, priorityAcc, routingAcc, overall, goodCount, acceptableCount, poorCount, judgeAvg };
+  return { categoryAcc, priorityAcc, routingAcc, exactMatchRate, goodCount, acceptableCount, poorCount, judgeAvg };
 }
-
-function manualRatingFor(id, resultsScope) {
-  // resultsScope lets a saved version carry its own baked-in ratings
-  if (resultsScope && resultsScope[id] && resultsScope[id].manualRating) return resultsScope[id].manualRating;
-  return manualRatings[id] || null;
-}
-
-function fmtPct(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%"; }
 
 // ---------- OpenAI calls ----------
 function extractJSON(text) {
@@ -587,7 +571,7 @@ async function runEvaluation() {
   if (isRunning) return;
   const apiKey = $("apiKey").value.trim();
   const model = $("modelName").value.trim() || "gpt-4o-mini";
-  const judgeOn = $("judgeEnabled").checked;
+  const judgeOn = $("judgeEnabled").checked && groundTruthLocked; // judge needs ground truth to compare against
   const judgeModel = $("judgeModel").value.trim() || model;
   const prompt = $("systemPrompt").value;
 
@@ -595,7 +579,6 @@ async function runEvaluation() {
 
   isRunning = true;
   $("runBtn").disabled = true;
-  $("saveVersionBtn").disabled = true;
   $("runStatusWrap").style.display = "block";
 
   const results = {};
@@ -635,58 +618,40 @@ async function runEvaluation() {
   currentRun = { timestamp: new Date().toISOString(), model: model, judgeEnabled: judgeOn, judgeModel: judgeModel, results: results };
   saveJSON(LS.currentRun, currentRun);
 
+  // Human rating/note apply to this specific run's output — reset on every rerun.
+  // Ground truth (groundTruth / groundTruthLocked) is untouched here on purpose.
+  perRunHuman = {};
+  saveJSON(LS.perRunHuman, perRunHuman);
+
   isRunning = false;
   $("runBtn").disabled = false;
-  $("saveVersionBtn").disabled = false;
 
-  renderScores();
-  renderResults();
+  renderAll();
 }
 
-// ---------- Score rendering ----------
-function renderScores() {
-  if (!currentRun) { $("scoreCard").style.display = "none"; return; }
-  $("scoreCard").style.display = "block";
-  const s = computeScores(currentRun.results, groundTruth);
-  const tiles = [
-    { label: "Category accuracy", value: fmtPct(s.categoryAcc) },
-    { label: "Priority accuracy", value: fmtPct(s.priorityAcc) },
-    { label: "Routing accuracy", value: fmtPct(s.routingAcc) },
-    { label: "Overall score", value: fmtPct(s.overall) }
-  ];
-  if (currentRun.judgeEnabled) {
-    tiles.push({ label: "LLM judge score", value: fmtPct(s.judgeAvg) });
-  }
-  $("statGrid").innerHTML = tiles.map(t => `
-    <div class="stat-tile">
-      <div class="stat-value">${t.value}</div>
-      <div class="stat-label">${t.label}</div>
-    </div>`).join("");
+// ---------- Lock / unlock ground truth ----------
+function lockGroundTruth() {
+  if (gtCompleteCount() < FEEDBACK.length) return;
+  groundTruthLocked = true;
+  saveJSON(LS.gtLocked, groundTruthLocked);
+  renderAll();
 }
 
-// ---------- Warning banner ----------
-function renderRunWarning() {
-  const missing = FEEDBACK.filter(f => {
-    const gt = groundTruth[f.id];
-    return !gt.category || !gt.priority || !gt.team;
-  }).length;
-  const el = $("runWarning");
-  if (missing > 0) {
-    el.innerHTML = `<div class="warning-banner">${missing} of ${FEEDBACK.length} cases are missing at least one ground-truth label. You can still run the prompt, but accuracy is only computed over labeled cases.</div>`;
-  } else {
-    el.innerHTML = "";
-  }
+function unlockGroundTruth() {
+  if (!confirm("Unlock ground truth for editing? Scores will be hidden until you save it again. Already-saved versions keep the ground truth they were scored against.")) return;
+  groundTruthLocked = false;
+  saveJSON(LS.gtLocked, groundTruthLocked);
+  renderAll();
 }
 
-// ---------- Results rendering ----------
+// ---------- Results & human review rendering ----------
 function fieldCompareHTML(label, gtVal, predVal, isError) {
   let status;
   if (isError) status = '<span class="unlabeled">n/a (error)</span>';
-  else if (!gtVal) status = '<span class="unlabeled">not labeled</span>';
   else if (!predVal) status = '<span class="mismatch">✗ missing</span>';
   else if (norm(gtVal) === norm(predVal)) status = '<span class="match">✓ match</span>';
   else status = '<span class="mismatch">✗ mismatch</span>';
-  return `<div class="field-row"><span class="field-name">${label}</span><br>GT: <strong>${gtVal || "—"}</strong> / Predicted: <strong>${predVal || "—"}</strong><br>${status}</div>`;
+  return `<div class="field-row"><span class="field-name">${label}</span><br>Ground truth: <strong>${gtVal || "—"}</strong> / Predicted: <strong>${predVal || "—"}</strong><br>${status}</div>`;
 }
 
 function chipFor(gtVal, predVal, isError) {
@@ -703,67 +668,190 @@ function ratingBadge(rating) {
   return `<span class="badge ${cls}">${rating}</span>`;
 }
 
+function caseChipsHTML(f) {
+  const gt = groundTruth[f.id];
+  const r = (currentRun && currentRun.results[f.id]) || {};
+  const human = perRunHuman[f.id] || {};
+  const chips = r.error
+    ? '<span class="badge badge-neutral">error</span>'
+    : groundTruthLocked
+      ? `${chipFor(gt.category, r.category)} ${chipFor(gt.priority, r.priority)} ${chipFor(gt.team, r.team)}`
+      : '<span class="badge badge-neutral">not scored yet</span>';
+  return chips + (human.rating ? " " + ratingBadge(human.rating) : "");
+}
+
+function renderLockRow() {
+  const complete = gtCompleteCount();
+  const total = FEEDBACK.length;
+  if (groundTruthLocked) {
+    $("lockRow").innerHTML = `
+      <div class="locked-banner" style="flex:1 1 100%;">
+        <span>&#10003; Ground truth locked and saved (${total}/${total} cases). Scores below are calculated against it, and it will not change when you rerun the prompt.</span>
+        <button class="btn btn-small" id="unlockGtBtn" type="button">Unlock &amp; edit ground truth</button>
+      </div>`;
+    $("unlockGtBtn").addEventListener("click", unlockGroundTruth);
+    $("resultsSubtext").textContent = "Ground truth is locked. Rerun the prompt any time to test an improved version of it — you can still rate each new result below.";
+  } else {
+    $("lockRow").innerHTML = `
+      <div style="flex:1 1 auto;">
+        <button class="btn btn-primary" id="lockGtBtn" type="button" ${complete < total ? "disabled" : ""}>Save Human Labels as Ground Truth</button>
+        <span class="kv" style="margin-left:8px;">${complete} / ${total} cases labeled</span>
+      </div>`;
+    $("lockGtBtn").addEventListener("click", lockGroundTruth);
+    $("resultsSubtext").textContent = "Review each case below, enter your Human Category / Priority / Team, then save your labels as ground truth to unlock scoring.";
+  }
+}
+
 function renderResults() {
-  if (!currentRun) { $("resultsCard").style.display = "none"; return; }
+  if (!currentRun) {
+    $("resultsCard").style.display = "none";
+    return;
+  }
   $("resultsCard").style.display = "block";
+  renderLockRow();
 
   $("resultsList").innerHTML = FEEDBACK.map(f => {
     const gt = groundTruth[f.id];
     const r = currentRun.results[f.id] || {};
-    const manual = manualRatings[f.id] || null;
+    const human = perRunHuman[f.id] || { rating: null, note: "" };
 
-    const chips = r.error
-      ? '<span class="badge badge-neutral">error</span>'
-      : `${chipFor(gt.category, r.category)} ${chipFor(gt.priority, r.priority)} ${chipFor(gt.team, r.team)}`;
+    const modelBlock = r.error ? `
+      <div class="feedback-full">${escapeHTML(f.text)}</div>
+      <p class="error-text">API error: ${escapeHTML(r.error)}</p>
+    ` : `
+      <div class="feedback-full">${escapeHTML(f.text)}</div>
+      <div class="block-title">Model prediction</div>
+      <div class="pred-grid">
+        <div class="pred-col"><div class="field-name">Category</div><div class="field-val">${r.category || "—"}</div></div>
+        <div class="pred-col"><div class="field-name">Priority</div><div class="field-val">${r.priority || "—"}</div></div>
+        <div class="pred-col"><div class="field-name">Team</div><div class="field-val">${r.team || "—"}</div></div>
+      </div>
+      <div class="reasoning-box"><strong>Model reasoning:</strong> ${escapeHTML(r.reasoning || "—")}</div>
+    `;
+
+    const groundTruthBlock = groundTruthLocked ? `
+      <div class="block-title">Ground truth vs. prediction</div>
+      <div class="compare-grid">
+        <div class="compare-col">${fieldCompareHTML("Category", gt.category, r.category, !!r.error)}</div>
+        <div class="compare-col">${fieldCompareHTML("Priority", gt.priority, r.priority, !!r.error)}</div>
+        <div class="compare-col">${fieldCompareHTML("Team (routing)", gt.team, r.team, !!r.error)}</div>
+      </div>
+    ` : `
+      <div class="block-title">Your ground truth for this case</div>
+      <div class="human-input-grid">
+        <div>
+          <label>Human Category</label>
+          <select data-id="${f.id}" data-field="category">${optionsHTML(CATEGORIES, gt.category)}</select>
+        </div>
+        <div>
+          <label>Human Priority</label>
+          <select data-id="${f.id}" data-field="priority">${optionsHTML(PRIORITIES, gt.priority)}</select>
+        </div>
+        <div>
+          <label>Human Assigned Team</label>
+          <select data-id="${f.id}" data-field="team">${optionsHTML(TEAMS, gt.team)}</select>
+        </div>
+      </div>
+    `;
 
     const judgeSection = currentRun.judgeEnabled ? `
-      <div class="fieldset-title">LLM-as-a-judge</div>
+      <div class="block-title">LLM-as-a-judge</div>
       ${r.judgeError ? `<p class="error-text">Judge error: ${escapeHTML(r.judgeError)}</p>` :
         r.judgeRating ? `<p>${ratingBadge(r.judgeRating)} <span class="kv">${escapeHTML(r.judgeJustification || "")}</span></p>` :
         `<p class="kv">No judge rating.</p>`}
     ` : "";
 
-    const body = r.error ? `
-      <div class="feedback-full">${escapeHTML(f.text)}</div>
-      <p class="error-text">API error: ${escapeHTML(r.error)}</p>
-    ` : `
-      <div class="feedback-full">${escapeHTML(f.text)}</div>
-      <div class="compare-grid">
-        <div class="compare-col">${fieldCompareHTML("Category", gt.category, r.category)}</div>
-        <div class="compare-col">${fieldCompareHTML("Priority", gt.priority, r.priority)}</div>
-        <div class="compare-col">${fieldCompareHTML("Team (routing)", gt.team, r.team)}</div>
-      </div>
-      <div class="reasoning-box"><strong>Model reasoning:</strong> ${escapeHTML(r.reasoning || "—")}</div>
+    const body = `
+      ${modelBlock}
+      ${!r.error ? groundTruthBlock : ""}
+      ${!r.error ? `
+      <div class="block-title">Your review of this result</div>
       <div class="rating-row">
-        <span class="rating-label">Your rating:</span>
-        <button class="rate-btn ${manual === "Good" ? "selected-good" : ""}" data-id="${f.id}" data-rating="Good" type="button">Good</button>
-        <button class="rate-btn ${manual === "Acceptable" ? "selected-acceptable" : ""}" data-id="${f.id}" data-rating="Acceptable" type="button">Acceptable</button>
-        <button class="rate-btn ${manual === "Poor" ? "selected-poor" : ""}" data-id="${f.id}" data-rating="Poor" type="button">Poor</button>
+        <span class="rating-label">Human Rating:</span>
+        <button class="rate-btn ${human.rating === "Good" ? "selected-good" : ""}" data-id="${f.id}" data-rating="Good" type="button">Good</button>
+        <button class="rate-btn ${human.rating === "Acceptable" ? "selected-acceptable" : ""}" data-id="${f.id}" data-rating="Acceptable" type="button">Acceptable</button>
+        <button class="rate-btn ${human.rating === "Poor" ? "selected-poor" : ""}" data-id="${f.id}" data-rating="Poor" type="button">Poor</button>
       </div>
+      <label>Human Note (optional)</label>
+      <textarea class="note-field" data-id="${f.id}" data-field="note" placeholder="Anything worth remembering about this case...">${escapeHTML(human.note || "")}</textarea>
+      ` : ""}
       ${judgeSection}
     `;
 
-    return `<details class="case-card">
+    return `<details class="case-card" data-id="${f.id}">
       <summary>
         <span class="case-id">${f.id}</span>
         <span class="case-snippet">${escapeHTML(f.text)}</span>
-        <span class="case-chips">${chips}${manual ? " " + ratingBadge(manual) : ""}</span>
+        <span class="case-chips">${caseChipsHTML(f)}</span>
       </summary>
       <div class="case-body">${body}</div>
     </details>`;
   }).join("");
 
+  // Ground truth selects (only present while unlocked)
+  $("resultsList").querySelectorAll("select[data-field]").forEach(sel => {
+    sel.addEventListener("change", (e) => {
+      const id = e.target.getAttribute("data-id");
+      const field = e.target.getAttribute("data-field");
+      groundTruth[id][field] = e.target.value;
+      saveJSON(LS.groundTruth, groundTruth);
+      renderLockRow();
+    });
+  });
+
+  // Human rating buttons — patch DOM in place so the open case card doesn't collapse
   $("resultsList").querySelectorAll(".rate-btn").forEach(btn => {
     btn.addEventListener("click", (e) => {
       const id = e.target.getAttribute("data-id");
       const rating = e.target.getAttribute("data-rating");
-      manualRatings[id] = manualRatings[id] === rating ? null : rating;
-      if (!manualRatings[id]) delete manualRatings[id];
-      saveJSON(LS.manualRatings, manualRatings);
-      renderResults();
+      const current = perRunHuman[id] || { rating: null, note: "" };
+      current.rating = current.rating === rating ? null : rating;
+      perRunHuman[id] = current;
+      saveJSON(LS.perRunHuman, perRunHuman);
+
+      const caseEl = e.target.closest(".case-card");
+      const selectedCls = current.rating ? "selected-" + current.rating.toLowerCase() : "";
+      caseEl.querySelectorAll(".rate-btn").forEach(b => {
+        b.className = "rate-btn" + (b.getAttribute("data-rating") === current.rating ? " " + selectedCls : "");
+      });
+      const f = FEEDBACK.find(x => x.id === id);
+      caseEl.querySelector(".case-chips").innerHTML = caseChipsHTML(f);
+
       renderScores();
     });
   });
+
+  // Human note fields
+  $("resultsList").querySelectorAll("textarea[data-field=note]").forEach(ta => {
+    ta.addEventListener("input", (e) => {
+      const id = e.target.getAttribute("data-id");
+      const current = perRunHuman[id] || { rating: null, note: "" };
+      current.note = e.target.value;
+      perRunHuman[id] = current;
+      saveJSON(LS.perRunHuman, perRunHuman);
+    });
+  });
+}
+
+// ---------- Score rendering ----------
+function renderScores() {
+  if (!currentRun || !groundTruthLocked) { $("scoreCard").style.display = "none"; return; }
+  $("scoreCard").style.display = "block";
+  const s = computeScores(currentRun.results, groundTruth, (id) => perRunHuman[id]);
+  const tiles = [
+    { label: "Category accuracy", value: fmtPct(s.categoryAcc) },
+    { label: "Priority accuracy", value: fmtPct(s.priorityAcc) },
+    { label: "Routing accuracy", value: fmtPct(s.routingAcc) },
+    { label: "Overall exact-match rate", value: fmtPct(s.exactMatchRate) }
+  ];
+  if (currentRun.judgeEnabled) {
+    tiles.push({ label: "LLM judge score", value: fmtPct(s.judgeAvg) });
+  }
+  $("statGrid").innerHTML = tiles.map(t => `
+    <div class="stat-tile">
+      <div class="stat-value">${t.value}</div>
+      <div class="stat-label">${t.label}</div>
+    </div>`).join("");
 }
 
 // ---------- Versions ----------
@@ -776,13 +864,14 @@ $("clearVersionsBtn").addEventListener("click", () => {
 });
 
 function saveVersion() {
-  if (!currentRun) return;
-  const scores = computeScores(currentRun.results, groundTruth);
+  if (!currentRun || !groundTruthLocked) return;
+  const scores = computeScores(currentRun.results, groundTruth, (id) => perRunHuman[id]);
 
   const resultsSnapshot = {};
   FEEDBACK.forEach(f => {
     const r = currentRun.results[f.id] || {};
-    resultsSnapshot[f.id] = Object.assign({}, r, { manualRating: manualRatings[f.id] || null });
+    const human = perRunHuman[f.id] || {};
+    resultsSnapshot[f.id] = Object.assign({}, r, { manualRating: human.rating || null, note: human.note || "" });
   });
 
   const version = {
@@ -811,9 +900,9 @@ function renderVersions() {
   if (!hasVersions) { $("versionDetailWrap").innerHTML = ""; return; }
 
   $("versionsChart").innerHTML = versions.map(v => {
-    const val = v.scores.overall === null ? 0 : Math.round(v.scores.overall);
+    const val = v.scores.exactMatchRate === null ? 0 : Math.round(v.scores.exactMatchRate);
     return `<div class="bar-col">
-      <div class="bar-fill" style="height:${Math.max(val, 2)}%;"><span class="bar-val">${v.scores.overall === null ? "—" : val + "%"}</span></div>
+      <div class="bar-fill" style="height:${Math.max(val, 2)}%;"><span class="bar-val">${v.scores.exactMatchRate === null ? "—" : val + "%"}</span></div>
       <div class="bar-label">V${v.number}</div>
     </div>`;
   }).join("");
@@ -827,7 +916,7 @@ function renderVersions() {
       <td>${fmtPct(s.categoryAcc)}</td>
       <td>${fmtPct(s.priorityAcc)}</td>
       <td>${fmtPct(s.routingAcc)}</td>
-      <td><strong>${fmtPct(s.overall)}</strong></td>
+      <td><strong>${fmtPct(s.exactMatchRate)}</strong></td>
       <td class="kv">${s.goodCount} / ${s.acceptableCount} / ${s.poorCount}</td>
       ${judgeCell}
       <td>
@@ -872,6 +961,7 @@ function renderVersionDetail(v) {
       <td class="feedback-cell kv">${escapeHTML(f.text)}</td>
       <td>${chips}</td>
       <td>${r.manualRating ? ratingBadge(r.manualRating) : '<span class="kv">—</span>'}</td>
+      <td class="kv">${escapeHTML(r.note || "—")}</td>
       <td>${r.judgeRating ? ratingBadge(r.judgeRating) : '<span class="kv">—</span>'}</td>
     </tr>`;
   }).join("");
@@ -882,7 +972,7 @@ function renderVersionDetail(v) {
       <div class="reasoning-box" style="white-space:pre-wrap; margin-top:10px;">${escapeHTML(v.prompt)}</div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th>ID</th><th>Feedback</th><th>Category / Priority / Team</th><th>Your rating</th><th>Judge rating</th></tr></thead>
+          <thead><tr><th>ID</th><th>Feedback</th><th>Category / Priority / Team</th><th>Your rating</th><th>Note</th><th>Judge rating</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -890,11 +980,13 @@ function renderVersionDetail(v) {
 }
 
 // ---------- Initial render ----------
-renderGroundTruthTable();
-renderRunWarning();
-renderScores();
-renderResults();
-renderVersions();
+function renderAll() {
+  renderResults();
+  renderScores();
+  renderVersions();
+}
+
+renderAll();
 </script>
 </body>
 </html>
