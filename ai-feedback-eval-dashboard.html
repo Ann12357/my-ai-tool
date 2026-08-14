@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Feedback Evaluation Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:            #f9f9f7;
+    --surface-1:       #fcfcfb;
+    --text-primary:    #0b0b0b;
+    --text-secondary:  #52514e;
+    --text-muted:      #898781;
+    --gridline:        #e1e0d9;
+    --baseline:        #c3c2b7;
+    --border:          rgba(11,11,11,0.10);
+    --series-1:        #2a78d6;
+    --series-2:        #eb6834;
+    --series-3:        #1baf7a;
+    --series-4:        #eda100;
+    --series-5:        #e87ba4;
+    --status-good:      #0ca30c;
+    --status-warning:   #fab219;
+    --status-serious:   #ec835a;
+    --status-critical:  #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page:            #0d0d0d;
+      --surface-1:       #1a1a19;
+      --text-primary:    #ffffff;
+      --text-secondary:  #c3c2b7;
+      --text-muted:      #898781;
+      --gridline:        #2c2c2a;
+      --baseline:        #383835;
+      --border:          rgba(255,255,255,0.10);
+      --series-1:        #3987e5;
+      --series-2:        #d95926;
+      --series-3:        #199e70;
+      --series-4:        #c98500;
+      --series-5:        #d55181;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 20px 80px;
+  }
+
+  .app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .app-header h1 { font-size: 22px; margin: 0 0 4px; }
+  .app-header .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    margin: 0 0 16px;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--series-1);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    flex: none;
+  }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+  .hint-inline { font-weight: 400; color: var(--text-muted); }
+  .field-row { margin-bottom: 16px; }
+  .hint { margin: 6px 0 0; font-size: 12px; color: var(--text-muted); }
+
+  input[type=text], input[type=password], textarea, select {
+    width: 100%;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+  }
+  textarea { resize: vertical; line-height: 1.5; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--series-1); outline-offset: 1px; }
+
+  .input-with-btn { display: flex; gap: 8px; }
+  .input-with-btn input { flex: 1; }
+
+  .btn {
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--series-1); color: #fff; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--text-primary); border-color: var(--border); }
+  .btn-danger { color: var(--status-critical); }
+  .btn-sm { padding: 6px 10px; font-size: 12.5px; }
+
+  .action-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+  .run-status { font-size: 13px; color: var(--text-secondary); }
+
+  details.troubleshoot { margin-top: 14px; font-size: 12.5px; color: var(--text-secondary); }
+  details.troubleshoot summary { cursor: pointer; font-weight: 600; }
+  details.troubleshoot p { margin: 8px 0 0; }
+  code { background: var(--gridline); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--gridline); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+  td.feedback-cell { max-width: 260px; color: var(--text-secondary); }
+  tr.row-pass { background: rgba(12,163,12,0.05); }
+  tr.row-fail { background: rgba(208,59,59,0.05); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .pill-series-1 .dot { background: var(--series-1); }
+  .pill-series-2 .dot { background: var(--series-2); }
+  .pill-series-3 .dot { background: var(--series-3); }
+  .pill-series-4 .dot { background: var(--series-4); }
+  .pill-series-5 .dot { background: var(--series-5); }
+  .pill-good .dot { background: var(--status-good); }
+  .pill-warning .dot { background: var(--status-warning); }
+  .pill-critical .dot { background: var(--status-critical); }
+  .pill-neutral .dot { background: var(--text-muted); }
+
+  .badge-result { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid; }
+  .badge-pass { background: rgba(12,163,12,0.12); color: var(--status-good); border-color: rgba(12,163,12,0.35); }
+  .badge-fail { background: rgba(208,59,59,0.12); color: var(--status-critical); border-color: rgba(208,59,59,0.35); }
+
+  .cmp-cell { line-height: 1.5; }
+  .cmp-cell .cmp-model { color: var(--text-primary); font-weight: 600; }
+  .cmp-cell .cmp-human { color: var(--text-muted); font-size: 11.5px; }
+  .cmp-check { font-weight: 700; margin-left: 4px; }
+  .cmp-check.ok { color: var(--status-good); }
+  .cmp-check.bad { color: var(--status-critical); }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  @media (max-width: 760px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-tile { border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: var(--page); }
+  .stat-tile .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px; }
+  .stat-tile .stat-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-tile .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .stat-tile .stat-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; margin-top: 8px; }
+  .stat-tile .stat-tag .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .tag-good { color: var(--status-good); } .tag-good .dot { background: var(--status-good); }
+  .tag-warning { color: #a86a00; } .tag-warning .dot { background: var(--status-warning); }
+  .tag-critical { color: var(--status-critical); } .tag-critical .dot { background: var(--status-critical); }
+  @media (prefers-color-scheme: dark) { .tag-warning { color: var(--status-warning); } }
+
+  .scoring-note { font-size: 12px; color: var(--text-muted); margin: -8px 0 16px; }
+
+  .gt-banner {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    background: rgba(12,163,12,0.08); border: 1px solid rgba(12,163,12,0.3); border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 16px; font-size: 13px;
+  }
+
+  .version-chart { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .vc-row { display: flex; align-items: center; gap: 10px; }
+  .vc-label { width: 56px; flex: none; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+  .vc-track { flex: 1; height: 14px; background: var(--gridline); border-radius: 7px; overflow: hidden; position: relative; }
+  .vc-fill { height: 100%; border-radius: 7px; }
+  .vc-value { width: 48px; flex: none; text-align: right; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  select.gt-select { padding: 6px 8px; font-size: 12.5px; min-width: 130px; }
+
+  .empty-hint { color: var(--text-muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="app-header">
+    <div>
+      <h1>AI Feedback Evaluation Dashboard</h1>
+      <p class="subtitle">Food delivery user feedback &middot; 15 fixed test cases &middot; score your prompt against your own ground truth</p>
+    </div>
+    <button id="resetBtn" class="btn btn-ghost btn-danger">Reset All Data</button>
+  </header>
+
+  <section class="card" id="setupCard">
+    <h2><span class="step-num">1</span>Prompt &amp; Model</h2>
+
+    <div class="field-row">
+      <label for="apiKeyInput">OpenAI API Key</label>
+      <div class="input-with-btn">
+        <input type="password" id="apiKeyInput" placeholder="sk-..." autocomplete="off">
+        <button type="button" id="toggleKeyBtn" class="btn btn-ghost btn-sm">Show</button>
+      </div>
+      <p class="hint">Stored only in this browser's local storage and sent directly to OpenAI's API &mdash; never anywhere else.</p>
+    </div>
+
+    <div class="field-row">
+      <label for="modelInput">Model</label>
+      <input type="text" id="modelInput" value="gpt-4o-mini">
+    </div>
+
+    <div class="field-row">
+      <label for="promptInput">System Prompt <span class="hint-inline">&mdash; edit this any time to try a new version</span></label>
+      <textarea id="promptInput" rows="16"></textarea>
+    </div>
+
+    <div class="action-row">
+      <button id="runBtn" class="btn btn-primary">Run Prompt on All 15 Cases</button>
+      <span id="runStatus" class="run-status"></span>
+    </div>
+
+    <details class="troubleshoot">
+      <summary>Troubleshooting</summary>
+      <p>If runs fail with a network error and you opened this file by double-clicking it, some browsers block direct API calls from a <code>file://</code> page. Try serving it locally instead: open a terminal in this file's folder and run <code>python3 -m http.server 8000</code>, then visit <code>http://localhost:8000/ai-feedback-eval-dashboard.html</code>.</p>
+    </details>
+  </section>
+
+  <section class="card" id="modelResultsCard" hidden>
+    <h2><span class="step-num">2</span>Model Results</h2>
+    <div class="table-wrap"><table id="modelResultsTable"></table></div>
+  </section>
+
+  <section class="card" id="humanReviewCard" hidden>
+    <h2><span class="step-num">3</span>Human Review &rarr; Ground Truth</h2>
+    <div id="groundTruthBanner"></div>
+    <div id="humanReviewBody">
+      <div class="table-wrap"><table id="humanReviewTable"></table></div>
+      <div class="action-row">
+        <span id="reviewProgress" class="run-status"></span>
+        <button id="saveGtBtn" class="btn btn-primary" disabled>Save as Ground Truth</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="scoringCard" hidden>
+    <h2><span class="step-num">4</span>Compare Results &amp; Score</h2>
+    <div class="stat-grid" id="statGrid"></div>
+    <p class="scoring-note">Overall Score is the average of Category, Priority, and Routing accuracy across all 15 cases. A case &ldquo;Passes&rdquo; only if all three match your ground truth.</p>
+    <div class="table-wrap"><table id="comparisonTable"></table></div>
+    <div class="action-row">
+      <button id="saveVersionBtn" class="btn btn-primary">Save This Run as Version <span id="nextVersionNum">1</span></button>
+      <span id="versionSaveStatus" class="run-status"></span>
+    </div>
+  </section>
+
+  <section class="card" id="versionCard" hidden>
+    <h2><span class="step-num">5</span>Version History</h2>
+    <div class="version-chart" id="versionChart"></div>
+    <div class="table-wrap"><table id="versionTable"></table></div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "aiFeedbackEvalDashboard.v1";
+
+  var CASES = [
+    { id: "FB-001", channel: "In-app", tier: "Standard", submittedAt: "2026-08-01 09:15", feedback: "The app crashed right after I placed my order, so I couldn't tell whether the order actually went through." },
+    { id: "FB-002", channel: "Survey", tier: "Standard", submittedAt: "2026-08-01 14:30", feedback: "It would be really helpful if I could schedule an order for later instead of only ordering for immediate delivery." },
+    { id: "FB-003", channel: "Support chat", tier: "Premium", submittedAt: "2026-08-02 10:05", feedback: "My order was marked as delivered, but nothing was at my door. I tried calling the driver and couldn't reach them." },
+    { id: "FB-004", channel: "Survey", tier: "Standard", submittedAt: "2026-08-02 16:40", feedback: "The live order tracking is much better after the latest update. I could see exactly when the driver was getting close." },
+    { id: "FB-005", channel: "Email", tier: "Premium", submittedAt: "2026-08-03 08:50", feedback: "I was charged twice for the same order. I only received one confirmation, but my card shows two charges." },
+    { id: "FB-006", channel: "In-app", tier: "Standard", submittedAt: "2026-08-03 12:20", feedback: "The promo code says it is valid, but every time I apply it at checkout I get an error message." },
+    { id: "FB-007", channel: "Survey", tier: "Business", submittedAt: "2026-08-04 11:10", feedback: "Can you add a filter for restaurants with free delivery? It takes too long to open each restaurant just to check the fee." },
+    { id: "FB-008", channel: "Support chat", tier: "Standard", submittedAt: "2026-08-04 15:45", feedback: "My food arrived almost an hour late and was cold. The delivery estimate kept changing while I was waiting." },
+    { id: "FB-009", channel: "In-app", tier: "Premium", submittedAt: "2026-08-05 09:35", feedback: "The map keeps showing my driver in the same location even though the delivery status says they are on the way." },
+    { id: "FB-010", channel: "Survey", tier: "Standard", submittedAt: "2026-08-05 17:05", feedback: "I like that the app now remembers my previous orders. Reordering lunch takes less than a minute." },
+    { id: "FB-011", channel: "Email", tier: "Standard", submittedAt: "2026-08-06 10:25", feedback: "Please add an option to split the payment between two cards when I place a group order." },
+    { id: "FB-012", channel: "Support chat", tier: "Business", submittedAt: "2026-08-06 13:55", feedback: "I can't complete checkout. The payment screen just keeps loading, and I need to place this order soon." },
+    { id: "FB-013", channel: "Survey", tier: "Standard", submittedAt: "2026-08-07 09:45", feedback: "Restaurant search works, but I wish the cuisine and price filters were easier to find." },
+    { id: "FB-014", channel: "Email", tier: "Premium", submittedAt: "2026-08-07 18:10", feedback: "The restaurant forgot one of the items in my order, and the refund process in the app is confusing. I don't know what to do next." },
+    { id: "FB-015", channel: "In-app", tier: "Standard", submittedAt: "2026-08-08 11:30", feedback: "Can I change the delivery address after the restaurant has already accepted my order?" }
+  ];
+
+  var CATEGORY_OPTIONS = ["Bug", "Feature Request", "Complaint", "Positive Feedback", "Other"];
+  var PRIORITY_OPTIONS = ["High", "Medium", "Low"];
+  var TEAM_OPTIONS = ["Engineering", "Product", "Customer Success", "Marketing", "Manual Triage"];
+  var RATING_OPTIONS = ["Good", "Acceptable", "Poor"];
+
+  var CATEGORY_COLOR = { "bug": "series-1", "feature request": "series-2", "complaint": "series-3", "positive feedback": "series-4", "other": "series-5" };
+  var PRIORITY_COLOR = { "high": "critical", "medium": "warning", "low": "good" };
+  var RATING_COLOR = { "good": "good", "acceptable": "warning", "poor": "critical" };
+
+  var DEFAULT_PROMPT = "You are an AI assistant that reviews user feedback for a food delivery app.\nFor each piece of feedback:\n\n1. Classify it into one category:\n\n* Bug\n* Feature Request\n* Complaint\n* Positive Feedback\n* Other\n\n2. Assign a priority:\n\n* High\n* Medium\n* Low\n\n3. Route it to the appropriate team:\n\n* Bug → Engineering\n* Feature Request → Product\n* Complaint → Customer Success\n* Positive Feedback → Marketing\n* Other → Manual Triage\n\nReturn:\n\n* Category\n* Priority\n* Assigned Team\n* Short Reason\n\nUse only the information in the user feedback and do not invent details.";
+
+  var JSON_SUFFIX = "\n\nRespond with ONLY a valid JSON object using exactly these keys: \"category\", \"priority\", \"assigned_team\", \"short_reason\". No markdown, no code fences, no extra text.";
+
+  function defaultState() {
+    return {
+      apiKey: "",
+      model: "gpt-4o-mini",
+      prompt: DEFAULT_PROMPT,
+      modelResults: {},
+      humanDraft: {},
+      groundTruth: null,
+      gtEditing: false,
+      versions: []
+    };
+  }
+
+  var state = loadState();
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      var parsed = JSON.parse(raw);
+      var s = defaultState();
+      for (var k in s) { if (parsed.hasOwnProperty(k)) s[k] = parsed[k]; }
+      return s;
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+
+  function escapeHtml(str) {
+    return (str === undefined || str === null ? "" : String(str))
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function norm(s) { return (s || "").toString().trim().toLowerCase(); }
+
+  function optionList(options, selected) {
+    var html = '<option value="" ' + (selected ? "" : "selected") + '>Select&hellip;</option>';
+    for (var i = 0; i < options.length; i++) {
+      var opt = options[i];
+      html += '<option value="' + escapeHtml(opt) + '" ' + (norm(selected) === norm(opt) ? "selected" : "") + ">" + escapeHtml(opt) + "</option>";
+    }
+    return html;
+  }
+
+  function pill(text, colorRole) {
+    return '<span class="pill pill-' + colorRole + '"><i class="dot"></i>' + escapeHtml(text || "—") + "</span>";
+  }
+
+  // ---------- DOM refs ----------
+  var apiKeyInput = document.getElementById("apiKeyInput");
+  var toggleKeyBtn = document.getElementById("toggleKeyBtn");
+  var modelInput = document.getElementById("modelInput");
+  var promptInput = document.getElementById("promptInput");
+  var runBtn = document.getElementById("runBtn");
+  var runStatus = document.getElementById("runStatus");
+  var resetBtn = document.getElementById("resetBtn");
+
+  apiKeyInput.value = state.apiKey;
+  modelInput.value = state.model;
+  promptInput.value = state.prompt;
+
+  apiKeyInput.addEventListener("input", function (e) { state.apiKey = e.target.value; saveState(); });
+  modelInput.addEventListener("input", function (e) { state.model = e.target.value; saveState(); });
+  promptInput.addEventListener("input", function (e) { state.prompt = e.target.value; saveState(); });
+
+  toggleKeyBtn.addEventListener("click", function () {
+    var isPw = apiKeyInput.type === "password";
+    apiKeyInput.type = isPw ? "text" : "password";
+    toggleKeyBtn.textContent = isPw ? "Hide" : "Show";
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (!confirm("This clears the API key, prompt edits, human review, ground truth, and all saved versions stored in this browser. Continue?")) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    state = defaultState();
+    apiKeyInput.value = "";
+    modelInput.value = state.model;
+    promptInput.value = state.prompt;
+    render();
+  });
+
+  // ---------- OpenAI call ----------
+  function normalizeModelOutput(obj) {
+    function get() {
+      var names = Array.prototype.slice.call(arguments);
+      for (var k in obj) {
+        var nk = k.toLowerCase().replace(/[\s_-]/g, "");
+        if (names.indexOf(nk) !== -1) return obj[k];
+      }
+      return "";
+    }
+    return {
+      category: (get("category") || "").toString().trim(),
+      priority: (get("priority") || "").toString().trim(),
+      team: (get("assignedteam", "team", "routeto", "route") || "").toString().trim(),
+      reason: (get("shortreason", "reason", "explanation") || "").toString().trim()
+    };
+  }
+
+  async function callOpenAI(apiKey, model, promptText, c) {
+    var systemContent = promptText + JSON_SUFFIX;
+    var userContent = "Feedback ID: " + c.id + "\nChannel: " + c.channel + "\nUser Tier: " + c.tier + '\nUser Feedback: "' + c.feedback + '"';
+    var resp;
+    try {
+      resp = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+        body: JSON.stringify({
+          model: model,
+          messages: [{ role: "system", content: systemContent }, { role: "user", content: userContent }],
+          response_format: { type: "json_object" },
+          temperature: 0
+        })
+      });
+    } catch (networkErr) {
+      throw new Error("Network error calling OpenAI. " + networkErr.message);
+    }
+    if (!resp.ok) {
+      var detail = "";
+      try { var errJson = await resp.json(); detail = (errJson.error && errJson.error.message) || JSON.stringify(errJson); }
+      catch (e2) { detail = await resp.text(); }
+      throw new Error("OpenAI API error (" + resp.status + "): " + detail);
+    }
+    var data = await resp.json();
+    var content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!content) throw new Error("Empty response from model.");
+    var parsed;
+    try { parsed = JSON.parse(content); } catch (e3) { throw new Error("Model did not return valid JSON: " + content.slice(0, 200)); }
+    return normalizeModelOutput(parsed);
+  }
+
+  async function runOne(c) {
+    try {
+      var raw = await callOpenAI(state.apiKey, state.model, state.prompt, c);
+      state.modelResults[c.id] = Object.assign({ status: "ok" }, raw);
+    } catch (e) {
+      state.modelResults[c.id] = { status: "error", error: e.message };
+    }
+  }
+
+  async function runAll() {
+    if (!state.apiKey.trim()) { alert("Enter your OpenAI API key first."); return; }
+    runBtn.disabled = true;
+    var total = CASES.length;
+    CASES.forEach(function (c) { state.modelResults[c.id] = { status: "pending" }; });
+    render();
+    runStatus.textContent = "Running 0/" + total + "…";
+
+    var queue = CASES.slice();
+    var done = 0;
+    var concurrency = 4;
+    async function worker() {
+      while (queue.length) {
+        var c = queue.shift();
+        await runOne(c);
+        done++;
+        runStatus.textContent = "Running " + done + "/" + total + "…";
+        render();
+      }
+    }
+    var workers = [];
+    for (var i = 0; i < concurrency; i++) workers.push(worker());
+    await Promise.all(workers);
+
+    var okCount = 0;
+    Object.keys(state.modelResults).forEach(function (id) { if (state.modelResults[id].status === "ok") okCount++; });
+    runStatus.textContent = "Done · " + okCount + "/" + total + " succeeded";
+    runBtn.disabled = false;
+    saveState();
+    render();
+  }
+
+  async function retryCase(id) {
+    var c = CASES.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    state.modelResults[id] = { status: "pending" };
+    render();
+    await runOne(c);
+    saveState();
+    render();
+  }
+
+  runBtn.addEventListener("click", runAll);
+
+  // ---------- Model Results table ----------
+  function renderModelResults() {
+    var card = document.getElementById("modelResultsCard");
+    var hasAny = Object.keys(state.modelResults).length > 0;
+    card.hidden = !hasAny;
+    if (!hasAny) return;
+
+    var rows = CASES.map(function (c) {
+      var r = state.modelResults[c.id] || { status: "pending" };
+      var out;
+      if (r.status === "pending") {
+        out = '<td colspan="4" class="empty-hint">Running…</td>';
+      } else if (r.status === "error") {
+        out = '<td colspan="3" style="color:var(--status-critical)">Error: ' + escapeHtml(r.error) + '</td>' +
+              '<td><button class="btn btn-ghost btn-sm" data-retry="' + escapeHtml(c.id) + '">Retry</button></td>';
+      } else {
+        var catColor = CATEGORY_COLOR[norm(r.category)] || "neutral";
+        var priColor = PRIORITY_COLOR[norm(r.priority)] || "neutral";
+        out = "<td>" + pill(r.category, catColor) + "</td>" +
+              "<td>" + pill(r.priority, priColor) + "</td>" +
+              "<td>" + pill(r.team, "neutral") + "</td>" +
+              '<td class="feedback-cell">' + escapeHtml(r.reason) + "</td>";
+      }
+      return "<tr><td>" + escapeHtml(c.id) + "</td><td>" + escapeHtml(c.channel) + "</td>" +
+             '<td class="feedback-cell">' + escapeHtml(c.feedback) + "</td>" + out + "</tr>";
+    }).join("");
+
+    document.getElementById("modelResultsTable").innerHTML =
+      "<thead><tr><th>ID</th><th>Channel</th><th>Feedback</th><th>Category</th><th>Priority</th><th>Team</th><th>Reason</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody>";
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-retry]"), function (btn) {
+      btn.addEventListener("click", function () { retryCase(btn.getAttribute("data-retry")); });
+    });
+  }
+
+  // ---------- Human Review / Ground Truth ----------
+  function draftFor(id) {
+    if (!state.humanDraft[id]) state.humanDraft[id] = { category: "", priority: "", team: "", rating: "" };
+    return state.humanDraft[id];
+  }
+
+  function reviewIsComplete() {
+    return CASES.every(function (c) {
+      var d = state.humanDraft[c.id];
+      return d && d.category && d.priority && d.team && d.rating;
+    });
+  }
+
+  function completeCount() {
+    return CASES.filter(function (c) {
+      var d = state.humanDraft[c.id];
+      return d && d.category && d.priority && d.team && d.rating;
+    }).length;
+  }
+
+  function renderHumanReview() {
+    var card = document.getElementById("humanReviewCard");
+    var hasRun = Object.keys(state.modelResults).length > 0;
+    card.hidden = !hasRun;
+    if (!hasRun) return;
+
+    var banner = document.getElementById("groundTruthBanner");
+    var body = document.getElementById("humanReviewBody");
+
+    if (state.groundTruth && !state.gtEditing) {
+      banner.innerHTML =
+        '<div class="gt-banner"><span>Ground truth saved &middot; 15/15 cases labeled</span>' +
+        '<button id="editGtBtn" class="btn btn-ghost btn-sm">Edit Ground Truth</button></div>';
+      body.hidden = true;
+      document.getElementById("editGtBtn").addEventListener("click", function () {
+        state.gtEditing = true;
+        state.humanDraft = JSON.parse(JSON.stringify(state.groundTruth));
+        render();
+      });
+      return;
+    }
+
+    banner.innerHTML = state.gtEditing
+      ? '<div class="gt-banner" style="background:rgba(250,178,25,0.12);border-color:rgba(250,178,25,0.4)"><span>Editing saved ground truth &mdash; changes apply once you save again.</span>' +
+        '<button id="cancelGtEditBtn" class="btn btn-ghost btn-sm">Cancel</button></div>'
+      : "";
+    body.hidden = false;
+
+    if (state.gtEditing) {
+      document.getElementById("cancelGtEditBtn").addEventListener("click", function () {
+        state.gtEditing = false;
+        render();
+      });
+    }
+
+    var rows = CASES.map(function (c) {
+      var d = draftFor(c.id);
+      return "<tr><td>" + escapeHtml(c.id) + "</td>" +
+        '<td class="feedback-cell">' + escapeHtml(c.feedback) + "</td>" +
+        '<td><select class="gt-select" data-case="' + c.id + '" data-field="category">' + optionList(CATEGORY_OPTIONS, d.category) + "</select></td>" +
+        '<td><select class="gt-select" data-case="' + c.id + '" data-field="priority">' + optionList(PRIORITY_OPTIONS, d.priority) + "</select></td>" +
+        '<td><select class="gt-select" data-case="' + c.id + '" data-field="team">' + optionList(TEAM_OPTIONS, d.team) + "</select></td>" +
+        '<td><select class="gt-select" data-case="' + c.id + '" data-field="rating">' + optionList(RATING_OPTIONS, d.rating) + "</select></td>" +
+        "</tr>";
+    }).join("");
+
+    document.getElementById("humanReviewTable").innerHTML =
+      "<thead><tr><th>ID</th><th>Feedback</th><th>Human Category</th><th>Human Priority</th><th>Human Team</th><th>Human Rating</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody>";
+
+    Array.prototype.forEach.call(document.querySelectorAll(".gt-select"), function (sel) {
+      sel.addEventListener("change", function () {
+        var id = sel.getAttribute("data-case");
+        var field = sel.getAttribute("data-field");
+        draftFor(id)[field] = sel.value;
+        saveState();
+        render();
+      });
+    });
+
+    var n = completeCount();
+    document.getElementById("reviewProgress").textContent = n + "/15 cases completed";
+    var saveBtn = document.getElementById("saveGtBtn");
+    saveBtn.disabled = !reviewIsComplete();
+    saveBtn.textContent = state.gtEditing ? "Save Changes to Ground Truth" : "Save as Ground Truth";
+    saveBtn.onclick = function () {
+      state.groundTruth = JSON.parse(JSON.stringify(state.humanDraft));
+      state.gtEditing = false;
+      saveState();
+      render();
+    };
+  }
+
+  // ---------- Scoring ----------
+  function computeScores() {
+    var catMatch = 0, priMatch = 0, teamMatch = 0, fullPass = 0;
+    var perCase = CASES.map(function (c) {
+      var m = state.modelResults[c.id];
+      var g = state.groundTruth[c.id];
+      var ok = m && m.status === "ok";
+      var cOk = ok && norm(m.category) === norm(g.category);
+      var pOk = ok && norm(m.priority) === norm(g.priority);
+      var tOk = ok && norm(m.team) === norm(g.team);
+      if (cOk) catMatch++;
+      if (pOk) priMatch++;
+      if (tOk) teamMatch++;
+      var pass = ok && cOk && pOk && tOk;
+      if (pass) fullPass++;
+      return { c: c, m: m, g: g, ok: ok, cOk: cOk, pOk: pOk, tOk: tOk, pass: pass };
+    });
+    var n = CASES.length;
+    return {
+      catAcc: (catMatch / n) * 100,
+      priAcc: (priMatch / n) * 100,
+      teamAcc: (teamMatch / n) * 100,
+      overall: ((catMatch + priMatch + teamMatch) / (n * 3)) * 100,
+      fullPass: fullPass, n: n, perCase: perCase
+    };
+  }
+
+  function statusFor(pct) {
+    if (pct >= 85) return { cls: "good", label: "Strong" };
+    if (pct >= 65) return { cls: "warning", label: "Fair" };
+    return { cls: "critical", label: "Needs Work" };
+  }
+
+  function statTile(label, pct, fraction) {
+    var st = statusFor(pct);
+    return '<div class="stat-tile"><div class="stat-label">' + escapeHtml(label) + '</div>' +
+      '<div class="stat-value">' + pct.toFixed(0) + '%</div>' +
+      '<div class="stat-sub">' + escapeHtml(fraction) + '</div>' +
+      '<div class="stat-tag tag-' + st.cls + '"><i class="dot"></i>' + st.label + '</div></div>';
+  }
+
+  function renderScoring() {
+    var card = document.getElementById("scoringCard");
+    var ready = state.groundTruth && Object.keys(state.modelResults).length > 0;
+    card.hidden = !ready;
+    if (!ready) return;
+
+    var s = computeScores();
+
+    document.getElementById("statGrid").innerHTML =
+      statTile("Category Accuracy", s.catAcc, Math.round(s.catAcc / 100 * s.n) + "/" + s.n + " correct") +
+      statTile("Priority Accuracy", s.priAcc, Math.round(s.priAcc / 100 * s.n) + "/" + s.n + " correct") +
+      statTile("Routing Accuracy", s.teamAcc, Math.round(s.teamAcc / 100 * s.n) + "/" + s.n + " correct") +
+      statTile("Overall Score", s.overall, s.fullPass + "/" + s.n + " cases fully passed");
+
+    var rows = s.perCase.map(function (row) {
+      var c = row.c, m = row.m, g = row.g;
+      if (!row.ok) {
+        return '<tr class="row-fail"><td>' + escapeHtml(c.id) + '</td>' +
+          '<td class="feedback-cell">' + escapeHtml(c.feedback) + '</td>' +
+          '<td colspan="3" style="color:var(--status-critical)">Model run failed or missing</td>' +
+          '<td>' + pill(g.rating, RATING_COLOR[norm(g.rating)] || "neutral") + '</td>' +
+          '<td><span class="badge-result badge-fail">Error</span></td></tr>';
+      }
+      function cmp(mv, gv, ok) {
+        return '<div class="cmp-cell"><div class="cmp-model">' + escapeHtml(mv) + '</div>' +
+          '<div class="cmp-human">GT: ' + escapeHtml(gv) + '<span class="cmp-check ' + (ok ? "ok" : "bad") + '">' + (ok ? "✓" : "✗") + '</span></div></div>';
+      }
+      return '<tr class="' + (row.pass ? "row-pass" : "row-fail") + '"><td>' + escapeHtml(c.id) + '</td>' +
+        '<td class="feedback-cell">' + escapeHtml(c.feedback) + '</td>' +
+        '<td>' + cmp(m.category, g.category, row.cOk) + '</td>' +
+        '<td>' + cmp(m.priority, g.priority, row.pOk) + '</td>' +
+        '<td>' + cmp(m.team, g.team, row.tOk) + '</td>' +
+        '<td>' + pill(g.rating, RATING_COLOR[norm(g.rating)] || "neutral") + '</td>' +
+        '<td><span class="badge-result ' + (row.pass ? "badge-pass" : "badge-fail") + '">' + (row.pass ? "Pass ✓" : "Fail ✗") + '</span></td></tr>';
+    }).join("");
+
+    document.getElementById("comparisonTable").innerHTML =
+      "<thead><tr><th>ID</th><th>Feedback</th><th>Category</th><th>Priority</th><th>Team</th><th>Human Rating</th><th>Result</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody>";
+
+    document.getElementById("nextVersionNum").textContent = state.versions.length + 1;
+    document.getElementById("saveVersionBtn").onclick = function () {
+      saveVersion(s);
+    };
+  }
+
+  function saveVersion(scores) {
+    var version = {
+      number: state.versions.length + 1,
+      timestamp: new Date().toISOString(),
+      model: state.model,
+      prompt: state.prompt,
+      scores: { category: scores.catAcc, priority: scores.priAcc, routing: scores.teamAcc, overall: scores.overall, fullPass: scores.fullPass, total: scores.n }
+    };
+    state.versions.push(version);
+    saveState();
+    document.getElementById("versionSaveStatus").textContent = "Saved as Version " + version.number;
+    render();
+  }
+
+  // ---------- Version history ----------
+  function renderVersions() {
+    var card = document.getElementById("versionCard");
+    card.hidden = state.versions.length === 0;
+    if (state.versions.length === 0) return;
+
+    var chart = state.versions.map(function (v) {
+      var st = statusFor(v.scores.overall);
+      var color = "var(--status-" + st.cls + ")";
+      return '<div class="vc-row"><div class="vc-label">V' + v.number + '</div>' +
+        '<div class="vc-track"><div class="vc-fill" style="width:' + v.scores.overall.toFixed(1) + '%;background:' + color + '"></div></div>' +
+        '<div class="vc-value">' + v.scores.overall.toFixed(0) + '%</div></div>';
+    }).join("");
+    document.getElementById("versionChart").innerHTML = chart;
+
+    var rows = state.versions.map(function (v) {
+      var date = new Date(v.timestamp);
+      var dateStr = date.toLocaleString();
+      return "<tr><td>V" + v.number + "</td><td>" + escapeHtml(dateStr) + "</td><td>" + escapeHtml(v.model) + "</td>" +
+        "<td>" + v.scores.category.toFixed(0) + "%</td>" +
+        "<td>" + v.scores.priority.toFixed(0) + "%</td>" +
+        "<td>" + v.scores.routing.toFixed(0) + "%</td>" +
+        "<td><strong>" + v.scores.overall.toFixed(0) + "%</strong></td>" +
+        "<td>" + v.scores.fullPass + "/" + v.scores.total + "</td>" +
+        "<td><details><summary>View</summary><pre style=\"white-space:pre-wrap;font-size:12px;max-width:420px\">" + escapeHtml(v.prompt) + "</pre></details></td>" +
+        '<td><button class="btn btn-ghost btn-sm" data-load-version="' + v.number + '">Load Prompt</button></td></tr>';
+    }).join("");
+
+    document.getElementById("versionTable").innerHTML =
+      "<thead><tr><th>Version</th><th>Saved</th><th>Model</th><th>Category</th><th>Priority</th><th>Routing</th><th>Overall</th><th>Fully Passed</th><th>Prompt</th><th></th></tr></thead>" +
+      "<tbody>" + rows + "</tbody>";
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-load-version]"), function (btn) {
+      btn.addEventListener("click", function () {
+        var num = parseInt(btn.getAttribute("data-load-version"), 10);
+        var v = state.versions.filter(function (x) { return x.number === num; })[0];
+        if (!v) return;
+        state.prompt = v.prompt;
+        state.model = v.model;
+        promptInput.value = v.prompt;
+        modelInput.value = v.model;
+        saveState();
+      });
+    });
+  }
+
+  function render() {
+    renderModelResults();
+    renderHumanReview();
+    renderScoring();
+    renderVersions();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
