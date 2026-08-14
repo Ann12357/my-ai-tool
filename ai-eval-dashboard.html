@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Evaluation Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:      #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --good:           #006300;
+    --good-fill:      #0ca30c;
+    --warning:        #8a5a00;
+    --warning-fill:   #fab219;
+    --critical:       #e34948;
+    --critical-fill:  #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:      #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --good:           #0ca30c;
+      --good-fill:      #0ca30c;
+      --warning:        #fab219;
+      --warning-fill:   #fab219;
+      --critical:       #e66767;
+      --critical-fill:  #d03b3b;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0 0 24px; color: var(--text-secondary); font-size: 14px; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .card-sub { margin: 0 0 14px; color: var(--text-secondary); font-size: 13px; }
+
+  label { font-size: 13px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+
+  input[type=text], input[type=password], select, textarea {
+    width: 100%;
+    background: var(--page-plane);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
+  select { cursor: pointer; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 16px; }
+  .row > div { flex: 1 1 200px; }
+  .row-inline { display: flex; align-items: center; gap: 8px; }
+
+  .btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--text-muted); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .btn-primary:hover { opacity: 0.92; border-color: var(--series-1); }
+  .btn-danger { color: var(--critical); }
+  .btn-small { padding: 4px 10px; font-size: 12px; }
+
+  .note { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+  .warning-banner {
+    background: rgba(250,178,25,0.12);
+    border: 1px solid rgba(250,178,25,0.4);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--gridline); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
+  td.feedback-cell { max-width: 320px; }
+  td.id-cell { font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
+
+  .progress-track {
+    width: 100%; height: 6px; border-radius: 3px; background: var(--gridline); overflow: hidden; margin: 10px 0;
+  }
+  .progress-fill { height: 100%; background: var(--series-1); border-radius: 3px; transition: width 0.2s ease; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat-tile {
+    background: var(--page-plane);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stat-label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid;
+    white-space: nowrap;
+  }
+  .badge-good { color: var(--good); background: rgba(12,163,12,0.10); border-color: rgba(12,163,12,0.35); }
+  .badge-acceptable { color: var(--warning); background: rgba(250,178,25,0.16); border-color: rgba(250,178,25,0.45); }
+  .badge-poor { color: var(--critical); background: rgba(227,73,72,0.10); border-color: rgba(227,73,72,0.35); }
+  .badge-neutral { color: var(--text-muted); background: rgba(137,135,129,0.10); border-color: var(--border); }
+
+  .match { color: var(--good); font-weight: 600; }
+  .mismatch { color: var(--critical); font-weight: 600; }
+  .unlabeled { color: var(--text-muted); }
+
+  .case-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    background: var(--page-plane);
+  }
+  .case-card summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .case-card summary::-webkit-details-marker { display: none; }
+  .case-card summary .case-id { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .case-card summary .case-snippet { color: var(--text-secondary); font-size: 13px; flex: 1 1 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .case-card summary .case-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .case-body { padding: 0 14px 16px; border-top: 1px solid var(--gridline); }
+  .case-body .feedback-full { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--text-primary); }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .compare-col h4 { margin: 0 0 6px; font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.02em; }
+  .compare-col .field-row { font-size: 13px; margin-bottom: 4px; }
+  .compare-col .field-name { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+  .reasoning-box { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
+  .rating-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .rating-row .rating-label { font-size: 12px; color: var(--text-secondary); min-width: 130px; }
+  .rate-btn { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); cursor: pointer; color: var(--text-secondary); }
+  .rate-btn.selected-good { background: rgba(12,163,12,0.14); border-color: var(--good); color: var(--good); }
+  .rate-btn.selected-acceptable { background: rgba(250,178,25,0.18); border-color: var(--warning); color: var(--warning); }
+  .rate-btn.selected-poor { background: rgba(227,73,72,0.14); border-color: var(--critical); color: var(--critical); }
+  .error-text { color: var(--critical); font-size: 12px; }
+
+  .bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 140px; padding: 10px 4px 0; border-bottom: 1px solid var(--baseline); }
+  .bar-chart .bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1 1 40px; height: 100%; }
+  .bar-chart .bar-fill { width: 60%; min-width: 20px; background: var(--series-1); border-radius: 4px 4px 0 0; position: relative; }
+  .bar-chart .bar-fill .bar-val { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+  .bar-chart .bar-label { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+  details.version-detail { margin-top: 14px; }
+  .section-divider { border: none; border-top: 1px solid var(--gridline); margin: 18px 0; }
+
+  .fieldset-title { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--text-primary); }
+  .kv { font-size: 12px; color: var(--text-secondary); }
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+  .toggle-wrap input { width: auto; }
+  code { font-size: 12px; background: var(--gridline); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI Evaluation Dashboard</h1>
+    <p>Label ground truth on 15 real food-delivery feedback cases, run your triage prompt against the OpenAI API, and track accuracy across prompt versions.</p>
+  </header>
+
+  <!-- API SETTINGS -->
+  <div class="card">
+    <h2>1. API settings</h2>
+    <p class="card-sub">Calls go straight from your browser to OpenAI. Nothing is sent anywhere else, but your key lives in this browser's local storage — clear it when you're done on a shared machine.</p>
+    <div class="row">
+      <div>
+        <label for="apiKey">OpenAI API key</label>
+        <input type="password" id="apiKey" placeholder="sk-...">
+      </div>
+      <div>
+        <label for="modelName">Model</label>
+        <input type="text" id="modelName" placeholder="gpt-4o-mini">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <div class="toggle-wrap">
+        <input type="checkbox" id="judgeEnabled">
+        <label for="judgeEnabled" style="margin:0;">Enable LLM-as-a-Judge (rates each result Good / Acceptable / Poor)</label>
+      </div>
+      <div>
+        <label for="judgeModel">Judge model</label>
+        <input type="text" id="judgeModel" placeholder="gpt-4o-mini">
+      </div>
+    </div>
+    <div class="note">
+      <button class="btn btn-small btn-danger" id="clearKeyBtn" type="button">Clear stored key</button>
+    </div>
+  </div>
+
+  <!-- SYSTEM PROMPT -->
+  <div class="card">
+    <h2>2. System prompt</h2>
+    <p class="card-sub">This is what gets sent as the system message on every case. Edit it, run an evaluation, and save a version to compare against your next attempt.</p>
+    <textarea id="systemPrompt" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px;">
+      <button class="btn btn-small" id="resetPromptBtn" type="button">Reset to default prompt</button>
+    </div>
+    <p class="note">Allowed labels — Category: <code>Bug Report, Feature Request, Complaint, Compliment, Question</code>. Priority: <code>Critical, High, Medium, Low</code>. Team: <code>Engineering, Payments, Delivery Ops, Product, Customer Support</code>.</p>
+  </div>
+
+  <!-- GROUND TRUTH -->
+  <div class="card">
+    <h2>3. Ground truth labels <span id="gtProgress" class="kv"></span></h2>
+    <p class="card-sub">Label all 15 cases yourself. These are what the model's output gets graded against.</p>
+    <div style="overflow-x:auto;">
+      <table id="gtTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Channel / Tier</th>
+            <th>Feedback</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Team</th>
+          </tr>
+        </thead>
+        <tbody id="gtTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RUN -->
+  <div class="card">
+    <h2>4. Run evaluation</h2>
+    <div id="runWarning"></div>
+    <button class="btn btn-primary" id="runBtn" type="button">Run prompt on all 15 cases</button>
+    <button class="btn" id="saveVersionBtn" type="button" disabled>Save this run as a version</button>
+    <div id="runStatusWrap" style="display:none;">
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%;"></div></div>
+      <p class="kv" id="runStatusText"></p>
+    </div>
+  </div>
+
+  <!-- SCORES -->
+  <div class="card" id="scoreCard" style="display:none;">
+    <h2>5. Scores</h2>
+    <div class="stat-grid" id="statGrid"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="card" id="resultsCard" style="display:none;">
+    <h2>6. Per-case results</h2>
+    <p class="card-sub">Expand a case to see the full comparison, the model's reasoning, and to add your own quality rating.</p>
+    <div id="resultsList"></div>
+  </div>
+
+  <!-- VERSIONS -->
+  <div class="card">
+    <h2>7. Saved versions</h2>
+    <p class="card-sub">Save a run to compare prompt versions over time.</p>
+    <div id="versionsEmpty" class="kv">No versions saved yet.</div>
+    <div id="versionsChartWrap" style="display:none;">
+      <div class="bar-chart" id="versionsChart"></div>
+    </div>
+    <div style="overflow-x:auto; margin-top:14px;">
+      <table id="versionsTable" style="display:none;">
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Saved</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Routing</th>
+            <th>Overall</th>
+            <th>Manual (G/A/P)</th>
+            <th id="judgeColHeader" style="display:none;">Judge avg</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="versionsTableBody"></tbody>
+      </table>
+    </div>
+    <div id="versionDetailWrap"></div>
+    <div class="row" style="margin-top:14px;">
+      <button class="btn btn-small btn-danger" id="clearVersionsBtn" type="button">Clear all saved versions</button>
+    </div>
+  </div>
+
+  <p class="note" style="text-align:center;">Single-file tool. All data (ground truth, prompt, versions, API key) is stored only in this browser's local storage.</p>
+</div>
+
+<script>
+'use strict';
+
+// ---------- Data ----------
+const FEEDBACK = [
+  { id: "FB-001", channel: "In-app",      tier: "Standard", submitted: "2026-08-01 09:15", text: "The app crashed right after I placed my order, so I couldn't tell whether the order actually went through." },
+  { id: "FB-002", channel: "Survey",      tier: "Standard", submitted: "2026-08-01 14:30", text: "It would be really helpful if I could schedule an order for later instead of only ordering for immediate delivery." },
+  { id: "FB-003", channel: "Support chat",tier: "Premium",  submitted: "2026-08-02 10:05", text: "My order was marked as delivered, but nothing was at my door. I tried calling the driver and couldn't reach them." },
+  { id: "FB-004", channel: "Survey",      tier: "Standard", submitted: "2026-08-02 16:40", text: "The live order tracking is much better after the latest update. I could see exactly when the driver was getting close." },
+  { id: "FB-005", channel: "Email",       tier: "Premium",  submitted: "2026-08-03 08:50", text: "I was charged twice for the same order. I only received one confirmation, but my card shows two charges." },
+  { id: "FB-006", channel: "In-app",      tier: "Standard", submitted: "2026-08-03 12:20", text: "The promo code says it is valid, but every time I apply it at checkout I get an error message." },
+  { id: "FB-007", channel: "Survey",      tier: "Business", submitted: "2026-08-04 11:10", text: "Can you add a filter for restaurants with free delivery? It takes too long to open each restaurant just to check the fee." },
+  { id: "FB-008", channel: "Support chat",tier: "Standard", submitted: "2026-08-04 15:45", text: "My food arrived almost an hour late and was cold. The delivery estimate kept changing while I was waiting." },
+  { id: "FB-009", channel: "In-app",      tier: "Premium",  submitted: "2026-08-05 09:35", text: "The map keeps showing my driver in the same location even though the delivery status says they are on the way." },
+  { id: "FB-010", channel: "Survey",      tier: "Standard", submitted: "2026-08-05 17:05", text: "I like that the app now remembers my previous orders. Reordering lunch takes less than a minute." },
+  { id: "FB-011", channel: "Email",       tier: "Standard", submitted: "2026-08-06 10:25", text: "Please add an option to split the payment between two cards when I place a group order." },
+  { id: "FB-012", channel: "Support chat",tier: "Business", submitted: "2026-08-06 13:55", text: "I can't complete checkout. The payment screen just keeps loading, and I need to place this order soon." },
+  { id: "FB-013", channel: "Survey",      tier: "Standard", submitted: "2026-08-07 09:45", text: "Restaurant search works, but I wish the cuisine and price filters were easier to find." },
+  { id: "FB-014", channel: "Email",       tier: "Premium",  submitted: "2026-08-07 18:10", text: "The restaurant forgot one of the items in my order, and the refund process in the app is confusing. I don't know what to do next." },
+  { id: "FB-015", channel: "In-app",      tier: "Standard", submitted: "2026-08-08 11:30", text: "Can I change the delivery address after the restaurant has already accepted my order?" }
+];
+
+const CATEGORIES = ["Bug Report", "Feature Request", "Complaint", "Compliment", "Question"];
+const PRIORITIES = ["Critical", "High", "Medium", "Low"];
+const TEAMS = ["Engineering", "Payments", "Delivery Ops", "Product", "Customer Support"];
+
+const DEFAULT_PROMPT = `You are a triage assistant for a food delivery app's customer feedback pipeline.
+
+For each piece of user feedback, classify it and respond with ONLY a JSON object with exactly these fields:
+- "category": one of ["Bug Report", "Feature Request", "Complaint", "Compliment", "Question"]
+- "priority": one of ["Critical", "High", "Medium", "Low"]
+- "team": one of ["Engineering", "Payments", "Delivery Ops", "Product", "Customer Support"]
+- "reasoning": a one-sentence explanation of your choices
+
+Guidelines:
+- "Critical" priority = money lost, safety issue, or the user is completely blocked (e.g. double charge, can't complete checkout, order never arrived).
+- "High" priority = significant frustration or broken functionality, but the user isn't fully blocked.
+- "Medium" / "Low" priority = minor issues, general feedback, or feature requests.
+- Route app crashes/bugs to "Engineering", billing/charge issues to "Payments", driver/tracking/delivery problems to "Delivery Ops", feature requests and search/UX ideas to "Product", and anything needing a human resolution (refunds, missing items, lost orders) to "Customer Support".
+
+Respond with ONLY the JSON object. No markdown, no extra text.`;
+
+// ---------- Storage keys ----------
+const LS = {
+  groundTruth: "aiEval_groundTruth_v1",
+  prompt: "aiEval_systemPrompt_v1",
+  apiKey: "aiEval_apiKey_v1",
+  model: "aiEval_model_v1",
+  judgeEnabled: "aiEval_judgeEnabled_v1",
+  judgeModel: "aiEval_judgeModel_v1",
+  currentRun: "aiEval_currentRun_v1",
+  manualRatings: "aiEval_manualRatings_v1",
+  versions: "aiEval_versions_v1"
+};
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { return fallback; }
+}
+function saveJSON(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+// ---------- State ----------
+let groundTruth = loadJSON(LS.groundTruth, {});
+FEEDBACK.forEach(f => { if (!groundTruth[f.id]) groundTruth[f.id] = { category: "", priority: "", team: "" }; });
+
+let manualRatings = loadJSON(LS.manualRatings, {}); // id -> "Good"|"Acceptable"|"Poor"
+let currentRun = loadJSON(LS.currentRun, null); // { timestamp, model, results: { id: {category,priority,team,reasoning,error,judgeRating,judgeJustification,judgeError} } }
+let versions = loadJSON(LS.versions, []);
+let isRunning = false;
+
+// ---------- Init form fields ----------
+const $ = (id) => document.getElementById(id);
+
+$("apiKey").value = localStorage.getItem(LS.apiKey) || "";
+$("modelName").value = localStorage.getItem(LS.model) || "gpt-4o-mini";
+$("judgeModel").value = localStorage.getItem(LS.judgeModel) || "gpt-4o-mini";
+$("judgeEnabled").checked = loadJSON(LS.judgeEnabled, false);
+$("systemPrompt").value = localStorage.getItem(LS.prompt) || DEFAULT_PROMPT;
+
+$("apiKey").addEventListener("input", () => localStorage.setItem(LS.apiKey, $("apiKey").value));
+$("modelName").addEventListener("input", () => localStorage.setItem(LS.model, $("modelName").value));
+$("judgeModel").addEventListener("input", () => localStorage.setItem(LS.judgeModel, $("judgeModel").value));
+$("judgeEnabled").addEventListener("change", () => {
+  saveJSON(LS.judgeEnabled, $("judgeEnabled").checked);
+  $("judgeColHeader").style.display = $("judgeEnabled").checked ? "" : "none";
+});
+$("judgeColHeader").style.display = $("judgeEnabled").checked ? "" : "none";
+$("systemPrompt").addEventListener("input", () => localStorage.setItem(LS.prompt, $("systemPrompt").value));
+
+$("clearKeyBtn").addEventListener("click", () => {
+  localStorage.removeItem(LS.apiKey);
+  $("apiKey").value = "";
+});
+$("resetPromptBtn").addEventListener("click", () => {
+  $("systemPrompt").value = DEFAULT_PROMPT;
+  localStorage.setItem(LS.prompt, DEFAULT_PROMPT);
+});
+
+// ---------- Ground truth table ----------
+function optionsHTML(list, selected) {
+  let html = '<option value="">— select —</option>';
+  list.forEach(v => { html += `<option value="${v}"${v === selected ? " selected" : ""}>${v}</option>`; });
+  return html;
+}
+
+function renderGroundTruthTable() {
+  const body = $("gtTableBody");
+  body.innerHTML = FEEDBACK.map(f => {
+    const gt = groundTruth[f.id];
+    return `<tr data-id="${f.id}">
+      <td class="id-cell">${f.id}</td>
+      <td class="kv">${f.channel}<br>${f.tier}</td>
+      <td class="feedback-cell">${escapeHTML(f.text)}</td>
+      <td><select data-field="category">${optionsHTML(CATEGORIES, gt.category)}</select></td>
+      <td><select data-field="priority">${optionsHTML(PRIORITIES, gt.priority)}</select></td>
+      <td><select data-field="team">${optionsHTML(TEAMS, gt.team)}</select></td>
+    </tr>`;
+  }).join("");
+
+  body.querySelectorAll("select").forEach(sel => {
+    sel.addEventListener("change", (e) => {
+      const tr = e.target.closest("tr");
+      const id = tr.getAttribute("data-id");
+      const field = e.target.getAttribute("data-field");
+      groundTruth[id][field] = e.target.value;
+      saveJSON(LS.groundTruth, groundTruth);
+      updateGTProgress();
+      renderRunWarning();
+      if (currentRun) { renderScores(); renderResults(); }
+    });
+  });
+
+  updateGTProgress();
+}
+
+function updateGTProgress() {
+  const total = FEEDBACK.length * 3;
+  let filled = 0;
+  FEEDBACK.forEach(f => {
+    const gt = groundTruth[f.id];
+    ["category", "priority", "team"].forEach(k => { if (gt[k]) filled++; });
+  });
+  $("gtProgress").textContent = `(${filled} / ${total} fields labeled)`;
+}
+
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- Scoring ----------
+function norm(s) { return (s || "").trim().toLowerCase(); }
+
+function computeScores(results, gtMap) {
+  const fields = ["category", "priority", "team"];
+  const counts = { category: { correct: 0, total: 0 }, priority: { correct: 0, total: 0 }, team: { correct: 0, total: 0 } };
+  let goodCount = 0, acceptableCount = 0, poorCount = 0, judgeSum = 0, judgeCount = 0;
+
+  FEEDBACK.forEach(f => {
+    const gt = gtMap[f.id] || {};
+    const r = results[f.id] || {};
+    fields.forEach(field => {
+      if (gt[field]) {
+        counts[field].total++;
+        if (!r.error && norm(r[field]) === norm(gt[field])) counts[field].correct++;
+      }
+    });
+    const rating = manualRatingFor(f.id, results);
+    if (rating === "Good") goodCount++;
+    else if (rating === "Acceptable") acceptableCount++;
+    else if (rating === "Poor") poorCount++;
+    if (r.judgeRating) {
+      judgeCount++;
+      judgeSum += r.judgeRating === "Good" ? 100 : r.judgeRating === "Acceptable" ? 50 : 0;
+    }
+  });
+
+  const pct = (c) => (c.total > 0 ? (100 * c.correct / c.total) : null);
+  const categoryAcc = pct(counts.category);
+  const priorityAcc = pct(counts.priority);
+  const routingAcc = pct(counts.team);
+  const parts = [categoryAcc, priorityAcc, routingAcc].filter(v => v !== null);
+  const overall = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+  const judgeAvg = judgeCount ? judgeSum / judgeCount : null;
+
+  return { categoryAcc, priorityAcc, routingAcc, overall, goodCount, acceptableCount, poorCount, judgeAvg };
+}
+
+function manualRatingFor(id, resultsScope) {
+  // resultsScope lets a saved version carry its own baked-in ratings
+  if (resultsScope && resultsScope[id] && resultsScope[id].manualRating) return resultsScope[id].manualRating;
+  return manualRatings[id] || null;
+}
+
+function fmtPct(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%"; }
+
+// ---------- OpenAI calls ----------
+function extractJSON(text) {
+  if (!text) throw new Error("Empty response");
+  let cleaned = text.trim().replace(/^```json/i, "").replace(/^```/, "").replace(/```$/, "").trim();
+  try { return JSON.parse(cleaned); } catch (e) { /* fall through */ }
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (match) { return JSON.parse(match[0]); }
+  throw new Error("Could not parse JSON from model output");
+}
+
+async function callChat(model, apiKey, systemMsg, userMsg) {
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+    body: JSON.stringify({
+      model: model,
+      temperature: 0,
+      messages: [
+        { role: "system", content: systemMsg },
+        { role: "user", content: userMsg }
+      ]
+    })
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    throw new Error((data && data.error && data.error.message) || ("HTTP " + resp.status));
+  }
+  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  return extractJSON(content);
+}
+
+function feedbackUserPrompt(f) {
+  return `Channel: ${f.channel}\nUser tier: ${f.tier}\nFeedback: ${f.text}`;
+}
+
+function judgeSystemPrompt() {
+  return `You are an evaluation judge for an AI feedback-triage system. You will be given a user feedback message, the ground-truth labels an expert assigned, and the labels an AI model predicted.
+
+Rate the AI model's prediction as exactly one of: "Good", "Acceptable", or "Poor".
+- "Good": category, priority, and team are all correct, or any mismatch is clearly a defensible judgment call.
+- "Acceptable": one field is wrong but the overall triage is still reasonably usable.
+- "Poor": multiple fields are wrong, or the error would cause real harm (e.g. a critical/blocking issue mislabeled as low priority, or routed to the wrong team).
+
+Respond with ONLY a JSON object: {"rating": "Good" | "Acceptable" | "Poor", "justification": "one short sentence"}`;
+}
+
+function judgeUserPrompt(f, gt, pred) {
+  return `Feedback: ${f.text}\n\nGround truth: ${JSON.stringify(gt)}\n\nModel prediction: ${JSON.stringify({ category: pred.category, priority: pred.priority, team: pred.team })}`;
+}
+
+// ---------- Run evaluation ----------
+$("runBtn").addEventListener("click", runEvaluation);
+
+async function runEvaluation() {
+  if (isRunning) return;
+  const apiKey = $("apiKey").value.trim();
+  const model = $("modelName").value.trim() || "gpt-4o-mini";
+  const judgeOn = $("judgeEnabled").checked;
+  const judgeModel = $("judgeModel").value.trim() || model;
+  const prompt = $("systemPrompt").value;
+
+  if (!apiKey) { alert("Enter your OpenAI API key first."); return; }
+
+  isRunning = true;
+  $("runBtn").disabled = true;
+  $("saveVersionBtn").disabled = true;
+  $("runStatusWrap").style.display = "block";
+
+  const results = {};
+  for (let i = 0; i < FEEDBACK.length; i++) {
+    const f = FEEDBACK[i];
+    $("progressFill").style.width = Math.round((i / FEEDBACK.length) * 100) + "%";
+    $("runStatusText").textContent = `Running case ${i + 1} / ${FEEDBACK.length} — ${f.id}...`;
+
+    const r = {};
+    try {
+      const parsed = await callChat(model, apiKey, prompt, feedbackUserPrompt(f));
+      r.category = parsed.category || "";
+      r.priority = parsed.priority || "";
+      r.team = parsed.team || "";
+      r.reasoning = parsed.reasoning || "";
+    } catch (err) {
+      r.error = err.message || String(err);
+    }
+
+    if (judgeOn && !r.error) {
+      try {
+        const gt = groundTruth[f.id];
+        const judged = await callChat(judgeModel, apiKey, judgeSystemPrompt(), judgeUserPrompt(f, gt, r));
+        r.judgeRating = judged.rating || "";
+        r.judgeJustification = judged.justification || "";
+      } catch (err) {
+        r.judgeError = err.message || String(err);
+      }
+    }
+
+    results[f.id] = r;
+  }
+
+  $("progressFill").style.width = "100%";
+  $("runStatusText").textContent = `Done — ${FEEDBACK.length} cases evaluated.`;
+
+  currentRun = { timestamp: new Date().toISOString(), model: model, judgeEnabled: judgeOn, judgeModel: judgeModel, results: results };
+  saveJSON(LS.currentRun, currentRun);
+
+  isRunning = false;
+  $("runBtn").disabled = false;
+  $("saveVersionBtn").disabled = false;
+
+  renderScores();
+  renderResults();
+}
+
+// ---------- Score rendering ----------
+function renderScores() {
+  if (!currentRun) { $("scoreCard").style.display = "none"; return; }
+  $("scoreCard").style.display = "block";
+  const s = computeScores(currentRun.results, groundTruth);
+  const tiles = [
+    { label: "Category accuracy", value: fmtPct(s.categoryAcc) },
+    { label: "Priority accuracy", value: fmtPct(s.priorityAcc) },
+    { label: "Routing accuracy", value: fmtPct(s.routingAcc) },
+    { label: "Overall score", value: fmtPct(s.overall) }
+  ];
+  if (currentRun.judgeEnabled) {
+    tiles.push({ label: "LLM judge score", value: fmtPct(s.judgeAvg) });
+  }
+  $("statGrid").innerHTML = tiles.map(t => `
+    <div class="stat-tile">
+      <div class="stat-value">${t.value}</div>
+      <div class="stat-label">${t.label}</div>
+    </div>`).join("");
+}
+
+// ---------- Warning banner ----------
+function renderRunWarning() {
+  const missing = FEEDBACK.filter(f => {
+    const gt = groundTruth[f.id];
+    return !gt.category || !gt.priority || !gt.team;
+  }).length;
+  const el = $("runWarning");
+  if (missing > 0) {
+    el.innerHTML = `<div class="warning-banner">${missing} of ${FEEDBACK.length} cases are missing at least one ground-truth label. You can still run the prompt, but accuracy is only computed over labeled cases.</div>`;
+  } else {
+    el.innerHTML = "";
+  }
+}
+
+// ---------- Results rendering ----------
+function fieldCompareHTML(label, gtVal, predVal, isError) {
+  let status;
+  if (isError) status = '<span class="unlabeled">n/a (error)</span>';
+  else if (!gtVal) status = '<span class="unlabeled">not labeled</span>';
+  else if (!predVal) status = '<span class="mismatch">✗ missing</span>';
+  else if (norm(gtVal) === norm(predVal)) status = '<span class="match">✓ match</span>';
+  else status = '<span class="mismatch">✗ mismatch</span>';
+  return `<div class="field-row"><span class="field-name">${label}</span><br>GT: <strong>${gtVal || "—"}</strong> / Predicted: <strong>${predVal || "—"}</strong><br>${status}</div>`;
+}
+
+function chipFor(gtVal, predVal, isError) {
+  if (isError) return '<span class="badge badge-neutral">error</span>';
+  if (!gtVal || !predVal) return '<span class="badge badge-neutral">n/a</span>';
+  return norm(gtVal) === norm(predVal)
+    ? '<span class="badge badge-good">✓</span>'
+    : '<span class="badge badge-poor">✗</span>';
+}
+
+function ratingBadge(rating) {
+  if (!rating) return "";
+  const cls = rating === "Good" ? "badge-good" : rating === "Acceptable" ? "badge-acceptable" : "badge-poor";
+  return `<span class="badge ${cls}">${rating}</span>`;
+}
+
+function renderResults() {
+  if (!currentRun) { $("resultsCard").style.display = "none"; return; }
+  $("resultsCard").style.display = "block";
+
+  $("resultsList").innerHTML = FEEDBACK.map(f => {
+    const gt = groundTruth[f.id];
+    const r = currentRun.results[f.id] || {};
+    const manual = manualRatings[f.id] || null;
+
+    const chips = r.error
+      ? '<span class="badge badge-neutral">error</span>'
+      : `${chipFor(gt.category, r.category)} ${chipFor(gt.priority, r.priority)} ${chipFor(gt.team, r.team)}`;
+
+    const judgeSection = currentRun.judgeEnabled ? `
+      <div class="fieldset-title">LLM-as-a-judge</div>
+      ${r.judgeError ? `<p class="error-text">Judge error: ${escapeHTML(r.judgeError)}</p>` :
+        r.judgeRating ? `<p>${ratingBadge(r.judgeRating)} <span class="kv">${escapeHTML(r.judgeJustification || "")}</span></p>` :
+        `<p class="kv">No judge rating.</p>`}
+    ` : "";
+
+    const body = r.error ? `
+      <div class="feedback-full">${escapeHTML(f.text)}</div>
+      <p class="error-text">API error: ${escapeHTML(r.error)}</p>
+    ` : `
+      <div class="feedback-full">${escapeHTML(f.text)}</div>
+      <div class="compare-grid">
+        <div class="compare-col">${fieldCompareHTML("Category", gt.category, r.category)}</div>
+        <div class="compare-col">${fieldCompareHTML("Priority", gt.priority, r.priority)}</div>
+        <div class="compare-col">${fieldCompareHTML("Team (routing)", gt.team, r.team)}</div>
+      </div>
+      <div class="reasoning-box"><strong>Model reasoning:</strong> ${escapeHTML(r.reasoning || "—")}</div>
+      <div class="rating-row">
+        <span class="rating-label">Your rating:</span>
+        <button class="rate-btn ${manual === "Good" ? "selected-good" : ""}" data-id="${f.id}" data-rating="Good" type="button">Good</button>
+        <button class="rate-btn ${manual === "Acceptable" ? "selected-acceptable" : ""}" data-id="${f.id}" data-rating="Acceptable" type="button">Acceptable</button>
+        <button class="rate-btn ${manual === "Poor" ? "selected-poor" : ""}" data-id="${f.id}" data-rating="Poor" type="button">Poor</button>
+      </div>
+      ${judgeSection}
+    `;
+
+    return `<details class="case-card">
+      <summary>
+        <span class="case-id">${f.id}</span>
+        <span class="case-snippet">${escapeHTML(f.text)}</span>
+        <span class="case-chips">${chips}${manual ? " " + ratingBadge(manual) : ""}</span>
+      </summary>
+      <div class="case-body">${body}</div>
+    </details>`;
+  }).join("");
+
+  $("resultsList").querySelectorAll(".rate-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      const id = e.target.getAttribute("data-id");
+      const rating = e.target.getAttribute("data-rating");
+      manualRatings[id] = manualRatings[id] === rating ? null : rating;
+      if (!manualRatings[id]) delete manualRatings[id];
+      saveJSON(LS.manualRatings, manualRatings);
+      renderResults();
+      renderScores();
+    });
+  });
+}
+
+// ---------- Versions ----------
+$("saveVersionBtn").addEventListener("click", saveVersion);
+$("clearVersionsBtn").addEventListener("click", () => {
+  if (!confirm("Delete all saved versions? This cannot be undone.")) return;
+  versions = [];
+  saveJSON(LS.versions, versions);
+  renderVersions();
+});
+
+function saveVersion() {
+  if (!currentRun) return;
+  const scores = computeScores(currentRun.results, groundTruth);
+
+  const resultsSnapshot = {};
+  FEEDBACK.forEach(f => {
+    const r = currentRun.results[f.id] || {};
+    resultsSnapshot[f.id] = Object.assign({}, r, { manualRating: manualRatings[f.id] || null });
+  });
+
+  const version = {
+    number: versions.length ? versions[versions.length - 1].number + 1 : 1,
+    timestamp: new Date().toISOString(),
+    prompt: $("systemPrompt").value,
+    model: currentRun.model,
+    judgeEnabled: currentRun.judgeEnabled,
+    judgeModel: currentRun.judgeModel,
+    groundTruth: JSON.parse(JSON.stringify(groundTruth)),
+    results: resultsSnapshot,
+    scores: scores
+  };
+  versions.push(version);
+  saveJSON(LS.versions, versions);
+  renderVersions();
+}
+
+function renderVersions() {
+  const hasVersions = versions.length > 0;
+  $("versionsEmpty").style.display = hasVersions ? "none" : "block";
+  $("versionsChartWrap").style.display = hasVersions ? "block" : "none";
+  $("versionsTable").style.display = hasVersions ? "table" : "none";
+  $("judgeColHeader").style.display = $("judgeEnabled").checked ? "" : "none";
+
+  if (!hasVersions) { $("versionDetailWrap").innerHTML = ""; return; }
+
+  $("versionsChart").innerHTML = versions.map(v => {
+    const val = v.scores.overall === null ? 0 : Math.round(v.scores.overall);
+    return `<div class="bar-col">
+      <div class="bar-fill" style="height:${Math.max(val, 2)}%;"><span class="bar-val">${v.scores.overall === null ? "—" : val + "%"}</span></div>
+      <div class="bar-label">V${v.number}</div>
+    </div>`;
+  }).join("");
+
+  $("versionsTableBody").innerHTML = versions.map(v => {
+    const s = v.scores;
+    const judgeCell = v.judgeEnabled ? `<td>${fmtPct(s.judgeAvg)}</td>` : `<td class="kv">—</td>`;
+    return `<tr>
+      <td>V${v.number}</td>
+      <td class="kv">${new Date(v.timestamp).toLocaleString()}</td>
+      <td>${fmtPct(s.categoryAcc)}</td>
+      <td>${fmtPct(s.priorityAcc)}</td>
+      <td>${fmtPct(s.routingAcc)}</td>
+      <td><strong>${fmtPct(s.overall)}</strong></td>
+      <td class="kv">${s.goodCount} / ${s.acceptableCount} / ${s.poorCount}</td>
+      ${judgeCell}
+      <td>
+        <button class="btn btn-small" data-action="view" data-num="${v.number}" type="button">View</button>
+        <button class="btn btn-small" data-action="restore" data-num="${v.number}" type="button">Restore prompt</button>
+        <button class="btn btn-small btn-danger" data-action="delete" data-num="${v.number}" type="button">Delete</button>
+      </td>
+    </tr>`;
+  }).join("");
+
+  $("versionsTableBody").querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      const num = parseInt(e.target.getAttribute("data-num"), 10);
+      const action = e.target.getAttribute("data-action");
+      const v = versions.find(x => x.number === num);
+      if (!v) return;
+      if (action === "restore") {
+        $("systemPrompt").value = v.prompt;
+        localStorage.setItem(LS.prompt, v.prompt);
+        alert(`Prompt from V${num} loaded into the editor.`);
+      } else if (action === "delete") {
+        if (!confirm(`Delete V${num}?`)) return;
+        versions = versions.filter(x => x.number !== num);
+        saveJSON(LS.versions, versions);
+        renderVersions();
+      } else if (action === "view") {
+        renderVersionDetail(v);
+      }
+    });
+  });
+}
+
+function renderVersionDetail(v) {
+  const rows = FEEDBACK.map(f => {
+    const gt = v.groundTruth[f.id] || {};
+    const r = v.results[f.id] || {};
+    const chips = r.error
+      ? '<span class="badge badge-neutral">error</span>'
+      : `${chipFor(gt.category, r.category)} ${chipFor(gt.priority, r.priority)} ${chipFor(gt.team, r.team)}`;
+    return `<tr>
+      <td class="id-cell">${f.id}</td>
+      <td class="feedback-cell kv">${escapeHTML(f.text)}</td>
+      <td>${chips}</td>
+      <td>${r.manualRating ? ratingBadge(r.manualRating) : '<span class="kv">—</span>'}</td>
+      <td>${r.judgeRating ? ratingBadge(r.judgeRating) : '<span class="kv">—</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  $("versionDetailWrap").innerHTML = `
+    <details class="version-detail" open>
+      <summary style="cursor:pointer; font-weight:600; font-size:13px;">V${v.number} detail — prompt used</summary>
+      <div class="reasoning-box" style="white-space:pre-wrap; margin-top:10px;">${escapeHTML(v.prompt)}</div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Feedback</th><th>Category / Priority / Team</th><th>Your rating</th><th>Judge rating</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </details>`;
+}
+
+// ---------- Initial render ----------
+renderGroundTruthTable();
+renderRunWarning();
+renderScores();
+renderResults();
+renderVersions();
+</script>
+</body>
+</html>
